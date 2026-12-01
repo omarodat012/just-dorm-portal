@@ -1,0 +1,7 @@
+project_id = "just-dorm-portal"
+
+# The handler verifies a private webhook header or verifies a signed-in user's token with Supabase Auth.
+[functions.notify-maintenance-order]
+verify_jwt = false
+
+

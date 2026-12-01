@@ -1,0 +1,29 @@
+:root {
+  --portal-safe-top: env(safe-area-inset-top, 0px);
+  --portal-safe-right: env(safe-area-inset-right, 0px);
+  --portal-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --portal-safe-left: env(safe-area-inset-left, 0px);
+}
+.topbar, .sidebar-brand {
+  height: calc(76px + var(--portal-safe-top));
+  padding-top: var(--portal-safe-top);
+}
+.auth header { padding-top: calc(14px + var(--portal-safe-top)); }
+.auth { padding-bottom: calc(32px + var(--portal-safe-bottom)); }
+.native-camera-button { flex-shrink: 0; }
+
+@media (max-width: 850px) {
+  .bottom-nav,
+  .with-preview .bottom-nav { padding-bottom: calc(4px + var(--portal-safe-bottom)); }
+  .content { padding-bottom: calc(85px + var(--portal-safe-bottom)); }
+  .with-preview .content { padding-bottom: calc(150px + var(--portal-safe-bottom)); }
+  .topbar, .bottom-nav, .content, .auth header {
+    margin-left: var(--portal-safe-left);
+    margin-right: var(--portal-safe-right);
+  }
+}
+
+@media (max-width: 620px) {
+  .topbar { height: calc(64px + var(--portal-safe-top)); }
+}
+

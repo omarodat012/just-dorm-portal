@@ -1,0 +1,38 @@
+import { useEffect, useRef, type ReactNode } from 'react'
+import { ClipboardList, Globe2, GraduationCap, Wrench, X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { appConfig } from '../config/appConfig'
+import { languageOf } from '../i18n'
+
+export function Brand() {
+  const { i18n } = useTranslation()
+  const lang = languageOf(i18n.language)
+  return <div className="brand"><span className="brand-symbol"><GraduationCap size={26} /></span>
+    <div><strong>{appConfig.name[lang]}</strong><small>{lang === 'ar' ? 'سكن الطالبات' : 'Student housing'}</small></div></div>
+}
+
+export function LanguageButton() {
+  const { i18n, t } = useTranslation()
+  const arabic = i18n.language === 'ar'
+  return <button className="language" aria-label={t('switchLanguage')} onClick={() => void i18n.changeLanguage(arabic ? 'en' : 'ar')}>
+    <Globe2 size={16} /><span lang={arabic ? 'en' : 'ar'}>{arabic ? 'EN' : 'عربي'}</span></button>
+}
+
+export function Dialog({ title, close, children, className }: { title: string; close: () => void; children: ReactNode; className?: string }) {
+  const { t } = useTranslation()
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return <dialog ref={ref} className={className} aria-label={title} onCancel={event => { event.preventDefault(); close() }} onClick={event => { if (event.target === ref.current) close() }}>
+    <div className="dialog-content"><div className="panel-heading"><h2>{title}</h2><button className="icon-btn" onClick={close} aria-label={t('close')}><X size={20} /></button></div>{children}</div>
+  </dialog>
+}
+
+export function EmptyOrders() {
+  const { t } = useTranslation()
+  return <div className="empty-orders"><span className="empty-art"><ClipboardList size={37} strokeWidth={1.45} /><i><Wrench size={14} /></i></span>
+    <h3>{t('noOrders')}</h3><p>{t('noOrdersHint')}</p></div>
+}

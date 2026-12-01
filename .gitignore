@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+
+# Capacitor local tooling and generated assets
+**/.gradle/
+android/local.properties
+android/app/build/
+android/build/
+android/app/google-services.json
+ios/App/Pods/
+ios/App/build/
+**/DerivedData/
+**/xcuserdata/
+*.jks
+*.keystore

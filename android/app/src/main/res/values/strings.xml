@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">JUST Dorm Portal</string>
+    <string name="title_activity_main">JUST Dorm Portal</string>
+    <string name="package_name">edu.just.dormportal</string>
+    <string name="custom_url_scheme">edu.just.dormportal</string>
+</resources>
