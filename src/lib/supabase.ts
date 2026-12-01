@@ -6,7 +6,8 @@ export const liveMode = Boolean(url || key)
 
 function connect() {
   if (!url || !key) return null
-  try { return createClient(url, key) } catch { return null }
+  try { return createClient(url, key, { auth: { skipAutoInitialize: true } }) } catch { return null }
 }
 export const supabase = connect()
+
 

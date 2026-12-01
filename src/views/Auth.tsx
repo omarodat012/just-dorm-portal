@@ -2,8 +2,7 @@ import { newId } from '../lib/newId'
 import { useState, type FormEvent } from 'react'
 import { ChevronLeft, Clock3, GraduationCap, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ThemeButton } from '../components/AccountControls'
-import { Brand, LanguageButton } from '../components/UI'
+import { AuthFrame } from '../components/AuthFrame'
 import { dormIdFor } from '../config/appConfig'
 import { userRoles, type UserProfile, type UserRole } from '../types/dorm'
 import { liveMode, supabase } from '../lib/supabase'
@@ -71,7 +70,7 @@ export function Auth({ page, go, login, pending, pendingName, signedIn, signOut,
       login()
     } else setError('demoError')
   }
-  return <div className="auth"><header><Brand /><div className="header-tools"><LanguageButton /><ThemeButton /></div></header><main className="auth-panel">
+  return <AuthFrame>
     {page === 'pending' || page === 'rejected' ? <><span className="auth-icon"><Clock3 /></span><h1>{t(page === 'pending' ? 'pendingTitle' : 'rejectedTitle')}</h1>
       <p>{page === 'rejected' ? t('rejectedBody') : liveMode && !signedIn ? t('confirmEmail') : t('pendingBody', { name: pendingName })}</p>
       {!liveMode && <p className="helper">{t('registrationPreview')}</p>}
@@ -85,7 +84,13 @@ export function Auth({ page, go, login, pending, pendingName, signedIn, signOut,
           {staff && <label>{t('requestedRole')}<select value={role} onChange={e => setRole(e.target.value as UserRole)}>{userRoles.filter(r => r !== 'student' && r !== 'super_admin').map(r => <option key={r} value={r}>{t('roles.' + r)}</option>)}</select></label>}
           <label>{t('fullName')}<input required maxLength={150} autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></label></>}
         <label>{t('email')}<input type="email" name="email" required autoComplete="email" placeholder={!liveMode && page === 'login' ? 'sara@example.com' : undefined} /></label>
-        <label>{t('password')}<input type="password" name="password" required minLength={page === 'register' ? 8 : undefined} autoComplete={page === 'login' ? 'current-password' : 'new-password'} /></label>
+        <div>
+          <div className="auth-password-heading">
+            <label htmlFor="auth-password">{t('password')}</label>
+            {page === 'login' && <a className="text-btn" href="#forgot-password">{t('forgotPasswordLink')}</a>}
+          </div>
+          <input id="auth-password" type="password" name="password" required minLength={page === 'register' ? 8 : undefined} autoComplete={page === 'login' ? 'current-password' : 'new-password'} />
+        </div>
         {page === 'register' && <><label>{t('phone')}<input type="tel" name="phone" autoComplete="tel" required maxLength={50} /></label>
           {!staff && <><label>{t('studentNumber')}<input name="studentNumber" required maxLength={50} /></label><div className="field-row"><label>{t('floor')}<input name="floor" required type="number" min="0" max="2147483647" /></label><label>{t('room')}<input required maxLength={40} value={room} onChange={e => setRoom(e.target.value)} /></label></div>
           <label>{t('dormId')}<input readOnly dir="auto" value={dormIdFor(name, room)} placeholder={t('idPreview')} /></label></>}</>}
@@ -94,7 +99,8 @@ export function Auth({ page, go, login, pending, pendingName, signedIn, signOut,
       </form>
       {!liveMode && page === 'login' && <p className="demo-note">{t('demoLogin')} <bdi>sara@example.com / DormPreview1</bdi></p>}
       <button className="text-btn" onClick={() => go(page === 'login' ? 'register' : 'login')}><ChevronLeft size={16} />{t(page === 'login' ? 'createAccount' : 'backLogin')}</button></>}
-  </main></div>
+  </AuthFrame>
 }
+
 
 

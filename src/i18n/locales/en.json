@@ -1,4 +1,25 @@
 {
+  "forgotPasswordLink": "Forgot password?",
+  "forgotPasswordTitle": "Reset your password",
+  "forgotPasswordHint": "Enter the email address linked to your account. We’ll send you a link to choose a new password.",
+  "sendResetLink": "Send reset link",
+  "resetEmailSent": "If an account exists for this email, a password reset link has been sent.",
+  "resetEmailDemo": "Demo mode. This simulates a password reset request without sending an email.",
+  "resetEmailError": "The reset request could not be sent. Try again in a moment.",
+  "checkingResetLink": "Checking your password reset link…",
+  "setNewPassword": "Set New Password",
+  "newPassword": "New password",
+  "confirmNewPassword": "Confirm new password",
+  "passwordMinLength": "Choose a password with at least 8 characters.",
+  "passwordMismatch": "The passwords do not match.",
+  "passwordWeak": "Choose a stronger password that meets the portal’s password rules.",
+  "passwordSame": "Choose a password different from your current password.",
+  "passwordUpdateError": "The password could not be updated. Try again or request a new reset link.",
+  "resetLinkUnavailable": "This password reset link is invalid, has expired, or has already been used.",
+  "requestNewResetLink": "Request a new reset link",
+  "updatePassword": "Update password",
+  "passwordUpdated": "Your password has been updated.",
+  "continuePortal": "Continue to the portal",
   "cameraUnavailable": "The camera is unavailable. Check camera permission or choose a photo.",
   "activeOrders": "Active orders",
   "averageRating": "Average student rating",
@@ -215,6 +236,7 @@
     "student": "Submits orders, confirms repairs and rates service."
   }
 }
+
 
 
 

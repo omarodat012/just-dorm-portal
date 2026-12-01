@@ -11,6 +11,9 @@ import { previewProfile, PortalContext } from './state'
 import { userRoles, type MaintenanceOrder, type PortalNotification, type RoomChangeRequest, type UserProfile, type UserRole } from './types/dorm'
 import { AccountMenu, ThemeButton } from './components/AccountControls'
 import { Auth } from './views/Auth'
+import { PasswordRecovery } from './views/PasswordRecovery'
+import { AuthFrame } from './components/AuthFrame'
+import { finishRecovery } from './lib/authSession'
 import { Dashboard } from './views/Dashboard'
 import { OrderForm } from './views/Modules'
 import { liveMode, supabase } from './lib/supabase'
@@ -34,6 +37,9 @@ export function App() {
   const [signOutError, setSignOutError] = useState(false)
   const [pushRetry, setPushRetry] = useState(0)
   const live = useLivePortal()
+  const checkingRecovery = live.recovery === 'checking' || (page === 'reset-password' && live.userId === undefined)
+  const recoveryPage = live.recovery === 'ready' || live.recovery === 'completed' || live.recovery === 'expired' || page === 'reset-password'
+    ? 'reset-password' : page === 'forgot-password' ? 'forgot-password' : null
   const liveProfile = live.snapshot?.profile
   const approvedUserId = liveProfile?.status === 'approved' ? liveProfile.id : undefined
   useEffect(() => {
@@ -77,12 +83,12 @@ export function App() {
     return () => window.removeEventListener('hashchange', sync)
   }, [])
   useEffect(() => {
-    if (!ready || live.error || (liveMode && live.userId === null && page.startsWith('maintenance/'))) return
+    if (checkingRecovery || recoveryPage || !ready || live.error || (liveMode && live.userId === null && page.startsWith('maintenance/'))) return
     const allowed = auth || route === 'dashboard' || module ? route : 'dashboard'
     if (page === allowed) return
     window.history.replaceState(null, '', '#' + allowed)
     setPage(allowed)
-  }, [auth, live.error, live.userId, module, page, ready, route])
+  }, [auth, checkingRecovery, live.error, live.userId, module, page, ready, recoveryPage, route])
   const chooseRole = (next: UserRole) => { setRole(next); navigate('dashboard') }
   async function signOut() {
     setSignOutError(false)
@@ -92,6 +98,7 @@ export function App() {
         const { error } = await supabase.auth.signOut({ scope: 'local' })
         if (error) throw error
       }
+      finishRecovery()
       navigate('login')
     } catch {
       setSignOutError(true)
@@ -102,6 +109,9 @@ export function App() {
   const nav = <nav aria-label={t('navigation')}><div className="nav-label">{t('workspace')}</div>
     {navButton('dashboard', 'dashboard', LayoutDashboard)}{modules.filter(m => m.group === 'workspace').map(m => navButton(m.id, m.labelKey, m.icon))}
     </nav>
+  if (checkingRecovery) return <AuthFrame><p role="status">{t('checkingResetLink')}</p></AuthFrame>
+  if (recoveryPage) return <PasswordRecovery key={recoveryPage} page={recoveryPage} canReset={live.recovery === 'ready'} updated={live.recovery === 'completed'} cancel={signOut} cancelFailed={signOutError}
+    go={next => { finishRecovery(); navigate(next) }} />
   if (!ready || live.error) return <div className="auth"><main className="auth-panel"><p role="status">{t(live.error ? 'connectionError' : 'loading')}</p>
     {live.error && <button className="primary" onClick={live.refresh}>{t('tryAgain')}</button>}
     {live.error && live.userId && <button className="text-btn" onClick={() => void signOut()}>{t('signOut')}</button>}
@@ -187,6 +197,9 @@ export function App() {
     </div>
   </PortalContext.Provider>
 }
+
+
+
 
 
 

@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pages: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -21,9 +22,12 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - uses: actions/configure-pages@v5
+        id: pages
       - run: npm ci
       - name: Build portal
         env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
@@ -31,7 +35,7 @@ jobs:
             echo '::error::Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in GitHub repository secrets.'
             exit 1
           fi
-          npm run build
+          npm run build -- --base="${PAGES_BASE_PATH%/}/"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist/
@@ -46,7 +50,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/configure-pages@v5
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+

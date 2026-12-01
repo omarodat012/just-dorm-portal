@@ -1,24 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { liveMode, supabase } from './supabase'
 import { readData, readProfile } from './dormData'
+import { useAuthSession } from './authSession'
 import type { UserProfile } from '../types/dorm'
 
 type Snapshot = { profile: UserProfile; data?: Awaited<ReturnType<typeof readData>>; failed?: boolean }
 
 export function useLivePortal() {
-  const [userId, setUserId] = useState<string | null | undefined>(undefined)
+  const { userId, recovery } = useAuthSession()
+  const portalUserId = recovery === 'idle' ? userId : null
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [failedUser, setFailedUser] = useState<string>()
   const requestSync = useRef<() => void>(() => {})
   const refresh = useCallback(() => requestSync.current(), [])
   useEffect(() => {
-    if (!supabase) return
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUserId(session?.user.id ?? null))
-    return () => data.subscription.unsubscribe()
-  }, [])
-  useEffect(() => {
     const client = supabase
-    if (!userId || !client) { setSnapshot(undefined); setFailedUser(undefined); return }
+    if (!portalUserId || !client) { setSnapshot(undefined); setFailedUser(undefined); return }
     let current = true
     let running = false
     let queued = false
@@ -28,7 +25,7 @@ export function useLivePortal() {
       if (running) { queued = true; return }
       running = true
       try {
-        const profile = await readProfile(userId!)
+        const profile = await readProfile(portalUserId!)
         if (!current) return
         setFailedUser(undefined)
         setSnapshot(previous => ({ profile, data: previous?.profile.id === profile.id
@@ -41,7 +38,7 @@ export function useLivePortal() {
           if (current) setSnapshot(previous => ({ ...previous, profile, failed: true }))
         }
       } catch {
-        if (current) { setSnapshot(undefined); setFailedUser(userId!) }
+        if (current) { setSnapshot(undefined); setFailedUser(portalUserId!) }
       } finally {
         running = false
         if (queued) { queued = false; void sync() }
@@ -54,10 +51,10 @@ export function useLivePortal() {
     }
     requestSync.current = onFocus
     void sync()
-    const channel = client.channel('dorm-maintenance-' + userId)
+    const channel = client.channel('dorm-maintenance-' + portalUserId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'maintenance_orders' }, onChange)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'order_timeline' }, onChange)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + userId }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + portalUserId }, onChange)
       .subscribe(status => { if (status === 'SUBSCRIBED') onChange() })
     const timer = window.setInterval(onFocus, 15_000)
     window.addEventListener('focus', onFocus)
@@ -69,10 +66,11 @@ export function useLivePortal() {
       window.removeEventListener('focus', onFocus)
       void client.removeChannel(channel)
     }
-  }, [userId])
+  }, [portalUserId])
   return {
-    userId, snapshot: userId && snapshot?.profile.id === userId ? snapshot : undefined, refresh,
+    userId, recovery, snapshot: portalUserId && snapshot?.profile.id === portalUserId ? snapshot : undefined, refresh,
     error: liveMode && (!supabase || Boolean(userId && failedUser === userId)),
   }
 }
+
 
