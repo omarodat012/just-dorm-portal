@@ -68,7 +68,8 @@ async function readOrders() {
     const rows = unwrap(await client().from('maintenance_orders').select('*, order_timeline(*)')
       .order('created_at', { ascending: false }).order('id').range(offset, offset + limit - 1))
     orders.push(...rows.map((o): MaintenanceOrder => ({
-      id: o.id, studentId: o.student_id, room: o.room_number, floor: o.floor_number == null ? undefined : String(o.floor_number),
+      id: o.id, submittedBy: o.submitted_by ?? o.student_id, studentId: o.student_id ?? undefined,
+      room: o.room_number ?? undefined, floor: o.floor_number == null ? undefined : String(o.floor_number),
       dormId: o.unique_dorm_id, category: o.category, description: o.description, photo: o.photo_url ?? undefined,
       status: o.status, createdAt: o.created_at, scheduledFor: o.scheduled_for, progressNote: o.progress_note,
       acceptedBy: o.accepted_by, acceptedAt: o.accepted_at,
@@ -88,13 +89,17 @@ export async function submitOrder(order: MaintenanceOrder) {
   const bucket = client().storage.from('maintenance-photos')
   let path: string | undefined
   if (order.photo instanceof File) {
-    path = order.studentId + '/' + order.id
+    path = order.submittedBy + '/' + order.id
     const uploaded = await bucket.upload(path, order.photo)
     if (uploaded.error && !(await bucket.exists(path)).data) throw uploaded.error
   }
   try {
-    await rpc('submit_maintenance_order', { new_order_id: order.id, issue_category: order.category,
-      issue_description: order.description, attachment_path: path ?? null })
+    const args = { new_order_id: order.id, issue_category: order.category,
+      issue_description: order.description, attachment_path: path ?? null }
+    if (order.studentId) await rpc('submit_maintenance_order', args)
+    else await rpc('submit_supervisor_maintenance_order', {
+      ...args, issue_floor: Number(order.floor), issue_location: order.room,
+    })
   } catch (error) {
     if (path) await bucket.remove([path]).catch(() => undefined)
     throw error
@@ -105,6 +110,8 @@ export function transitionOrder(id: string, command: MaintenanceCommand) {
   if (command.kind === 'schedule') return rpc('schedule_maintenance_order', {
     order_id: id, visit_local: command.visit, technician_note: command.note ?? null,
   })
+  if (command.kind === 'finishWork') return rpc('finish_supervisor_maintenance_order', { order_id: id })
+  if (command.kind === 'close') return rpc('close_supervisor_maintenance_order', { order_id: id })
   return rpc('complete_maintenance_order', { order_id: id, stars: command.rating, student_feedback: command.feedback ?? null })
 }
 export async function readNotifications(userId: string, id?: string) {

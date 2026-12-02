@@ -3,12 +3,12 @@ import { Activity, CheckCheck, ClipboardList, Clock, Download, Star, Timer } fro
 import { useTranslation } from 'react-i18next'
 import { maintenanceCategories } from '../config/maintenanceCategories'
 import { languageOf } from '../i18n'
-import { analyticsStatuses, encodeReportCsv, maintenanceReport } from '../lib/analytics'
+import { encodeReportCsv, maintenanceReport } from '../lib/analytics'
 import { ammanMinute } from '../lib/maintenance'
 import { usePortal } from '../state'
-import { userRoles, type MaintenanceAction, type UserRole } from '../types/dorm'
+import { orderStatuses, userRoles, type MaintenanceAction, type UserRole } from '../types/dorm'
 
-const actions: MaintenanceAction[] = ['submitted', 'accepted', 'scheduled', 'rescheduled', 'completed']
+const actions: MaintenanceAction[] = ['submitted', 'accepted', 'scheduled', 'rescheduled', 'completed', 'work_completed', 'closed']
 const pageSize = 20
 
 export function Analytics() {
@@ -40,7 +40,7 @@ export function Analytics() {
     </div>)}</div>
 
     <div className="analytics-charts">
-      <Breakdown title={t('ordersByStatus')} rows={analyticsStatuses.map(status => ({
+      <Breakdown title={t('ordersByStatus')} rows={orderStatuses.map(status => ({
         label: t('status.' + status), count: report.statusCounts[status], status,
       }))} maximum={report.total} />
       <Breakdown title={t('topCategories')} rows={report.categories.map(([id, count]) => ({
@@ -92,7 +92,7 @@ function AuditTable({ rows }: { rows: ReturnType<typeof maintenanceReport>['audi
   const lastPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
   const current = Math.min(page, lastPage)
   const visible = filtered.slice(current * pageSize, (current + 1) * pageSize)
-  const fields = ['auditTimestamp', 'orderId', 'room', 'dormId', 'auditAction', 'auditActor', 'role', 'auditNote']
+  const fields = ['auditTimestamp', 'orderId', 'maintenanceLocation', 'dormId', 'auditAction', 'auditActor', 'role', 'auditNote']
   function exportCsv() {
     const header = [...fields, 'category', 'filterStatus', 'serviceRating', 'auditFeedback'].map(key => t(key))
     const records = filtered.map(({ event, order }) => [

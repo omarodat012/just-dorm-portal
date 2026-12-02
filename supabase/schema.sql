@@ -107,7 +107,7 @@ declare
   metadata jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
   requested_role text := coalesce(metadata->>'role', 'student');
 begin
-  if requested_role not in ('student','owner','front_office','supervisor','housekeeping','technician') then
+  if requested_role not in ('student','front_office','supervisor','housekeeping','technician') then
     raise exception 'Invalid signup role' using errcode = '22023';
   end if;
   insert into public.profiles(id, full_name, email, phone, role, status, university_id, floor_number, room_number)

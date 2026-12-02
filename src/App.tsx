@@ -18,7 +18,7 @@ import { Dashboard } from './views/Dashboard'
 import { OrderForm } from './views/Modules'
 import { liveMode, supabase } from './lib/supabase'
 import { readNotifications, rpc, submitOrder, transitionOrder } from './lib/dormData'
-import { advanceDemo, demoNotifications } from './lib/maintenance'
+import { advanceDemo, canSubmitOrder, demoNotifications } from './lib/maintenance'
 import { useLivePortal } from './lib/useLivePortal'
 import { clearNativePushOnSignOut, watchNativePush } from './lib/notifications'
 
@@ -71,7 +71,7 @@ export function App() {
   }
   const auth = route === 'login' || route === 'register' || route === 'pending' || route === 'rejected'
   const ready = !liveMode || live.userId === null || Boolean(liveProfile)
-  const orderUserId = !auth && !recoveryPage && profile?.status === 'approved' && role === 'student' ? profile.id : undefined
+  const orderUserId = !auth && !recoveryPage && profile?.status === 'approved' && canSubmitOrder(role) ? profile.id : undefined
   useEffect(() => {
     // Never restore a draft into a different or no-longer-approved session.
     setOrderDraft(draft => draft?.userId === orderUserId ? draft : null)

@@ -34,15 +34,15 @@ Phase 1 provides browser-local views for registration, approvals, maintenance in
 
 | Role | Contract |
 | --- | --- |
-| `super_admin` | System owner/developer with full access. Approves staff and owner registrations, assigns and modifies permissions, approves students and room/ID changes, and reviews reports and audit events. |
+| `super_admin` | System owner/developer with full access. Approves staff registrations, assigns roles including Owner, modifies permissions, approves students and room/ID changes, and reviews reports and audit events. |
 | `owner` | Read-only access to dorm-wide analytics, reports, ratings and minute-by-minute audit history across operations. |
-| `front_office` | Receives maintenance push and email. Can accept an order, notifying the supervisor and other front office staff. Checks student registrations against the dorm roster and approves student registrations and room/ID changes. |
-| `supervisor` | Has the same operational rights as front office. Coordinates work directly with the dedicated technician and housekeeping. |
+| `front_office` | Receives maintenance notifications and email. Can accept student orders. Checks student registrations against the dorm roster and approves student registrations and room/ID changes. |
+| `supervisor` | Has the same operational rights as front office. Can report an issue at a room or common area and close her own order after the technician records completion. |
 | `housekeeping` | Receives maintenance push and email. Views order status and scheduled visit dates and times. |
-| `technician` | Single dedicated maintenance technician. Receives maintenance push and email, sets or revises the visit date and time with the supervisor, and records execution progress. |
+| `technician` | Single dedicated maintenance technician. Receives maintenance notifications and email, directly accepts supervisor orders, sets or revises visits, and marks supervisor orders completed. |
 | `student` | Registers for approval, views her own profile and orders, submits issues with an optional photo, confirms completion, submits a star rating and feedback, and requests room/ID changes. |
 
-A registrant chooses Student or Staff / Owner. The student form collects full name, email, phone, university student ID, floor and room. The staff path requests a specific operational role or owner role. Provision the initial system owner outside public registration. A requested role only takes effect after the authorized review.
+A registrant chooses Student or Staff. The student form collects full name, email, phone, university student ID, floor and room. Public staff registration accepts front office, supervisor, housekeeping and technician. Provision the initial system administrator outside public registration. To provision the Owner, create a verified staff account and have the Super Admin assign the Owner role in Users & Permissions.
 
 `AccountStatus` is `pending | approved | rejected`. The product term **pending_approval** maps to the stored value **pending**. A newly registered user sees **Account Pending Approval / بانتظار موافقة الإدارة**. In Phase 2, verified identity and an approved account are prerequisites for operational access. The authoritative dorm roster supports student verification.
 
@@ -50,14 +50,15 @@ The display ID uses the first whitespace-delimited name token, a hyphen, and the
 
 ## Maintenance service
 
-The student supplies an issue category and description, optionally with a photo. A maintenance order belongs to one student. The student sees only her own items. Display scope and mutation rights for staff follow the role table. A read-only owner can inspect dorm-wide history.
+Students and supervisors supply an issue category and description, optionally with a photo. Student orders use their room, floor and dorm ID from the approved profile. Supervisor orders use the reported floor and room or common area, with no student assignment. Students see only their own orders. A read-only owner can inspect dorm-wide history.
 
 | Order state | Actor and transition | Delivery and audit |
 | --- | --- | --- |
-| `pending` | An approved student submits an order. | Record submission and notify approved front office, supervisor, housekeeping and technician accounts in-app. |
-| `accepted` | Front office or supervisor accepts a pending order. | Record the accepting staff member and timestamp. Notify the student and the three staff roles other than the accepting role. |
-| `scheduled` | The technician sets or revises the repair date and time in coordination with the supervisor. | Record the visit and optional note. Notify the student, supervisor, front office and housekeeping with the Amman appointment time. |
-| `completed` | The submitting student confirms the repair and provides a one-to-five-star rating with optional feedback. | Record the completion and notify supervisor, front office and technician. Show the rating and feedback to authorized readers. |
+| `pending` | An approved student or supervisor submits an order. | Record submission and notify approved front office, supervisor, housekeeping and technician accounts in-app. |
+| `accepted` | Front office or supervisor accepts a student order. The technician accepts a supervisor order directly. | Record the accepting staff member and timestamp. Notify the submitter and the other staff roles. |
+| `scheduled` | The technician sets or revises the repair date and time in coordination with the supervisor. | Record the visit and optional note. Notify the submitter, supervisor, front office and housekeeping with the Amman appointment time. |
+| `completed` | The submitting student confirms a scheduled repair and provides a rating with optional feedback. For supervisor orders, the technician marks work complete from Accepted or Scheduled. | Record the completion. For supervisor orders, notify the submitter that the order is ready to close. |
+| `closed` | The submitting supervisor closes her completed order. | Record the supervisor and timestamp and notify staff. |
 
 Phase 3 persists acceptance, scheduling, rescheduling and rated completion. A scheduled visit time and the time at which it was recorded are distinct fields. Phase 3 writes in-app notifications. Phase 4 adds email for new orders and prepares device token registration for Phase 5.
 
@@ -114,11 +115,14 @@ Live maintenance intake stores optional images in a private Supabase Storage buc
 Run `supabase/phase3_maintenance.sql` after `schema.sql` as `postgres`, before deploying the Phase 3 frontend. The migration can be reapplied. It backfills existing order assignments and timeline actor roles, preserves existing records, and updates the private `maintenance-photos` bucket. New orders capture the room, floor and dorm ID from the authoritative profile at submission. Backfilled assignments and roles reflect the profiles available at migration time.
 
 - `src/config/maintenanceCategories.ts` supplies labels and icons. Add category IDs to the database constraint when extending the list. The maintenance tab filters by status and searches category in both languages plus room and dorm ID. The detail route is `#maintenance/<order-id>`.
-- The form previews files or camera captures immediately and converts them to JPEG at 0.75 quality, with a maximum 1280-pixel edge, before upload. Storage paths start with the student's UUID. Storage RLS and order visibility govern photo access. Detail views use short-lived signed URLs.
+- The form previews files or camera captures immediately and converts them to JPEG at 0.75 quality, with a maximum 1280-pixel edge, before upload. Storage paths start with the submitter's UUID. Storage RLS and order visibility govern photo access. Detail views use short-lived signed URLs.
 - Database functions authorize state transitions against the current approved role and order state. A guarded update makes acceptance and completion single-winner operations. Scheduling accepts Amman date and time and stores the derived UTC timestamp. Each transition writes an append-only timeline event and bilingual notifications in the same transaction. The timeline shows the actor, role and `YYYY-MM-DD HH:mm` Amman time.
 - The bell shows the latest 50 notices and the full unread count. Notification RLS allows approved users to read and mark their own notices read. Clicking a notice opens its order. The client subscribes to orders, timeline inserts and the signed-in user's notifications, refetching through RLS when changes arrive or Realtime reconnects. The existing periodic and focus refreshes also catch missed events.
 - In demo mode, role switching drives the same detail and notification screens with in-memory records. A demo smoke test can submit as Student, accept as Front Office, schedule or reschedule as Technician, and rate as Student. Compare the final timeline with the Owner view.
 
+### Supervisor orders and public registration rollout
+
+Run `supabase/migrations/20261202000100_supervisor_maintenance_and_public_signup.sql` in the Supabase SQL Editor after `schema.sql` and `phase3_maintenance.sql`. The migration backfills the submitter for existing orders, adds the Closed state, and updates the RPCs, photo policies and signup trigger. After applying it, redeploy `notify-maintenance-order` before releasing the frontend so the existing Insert webhook can deliver emails for supervisor orders.
 
 ## Phase 4 analytics and notifications
 
@@ -143,7 +147,7 @@ Set up the database webhook in three steps after applying the Phase 3 migration.
 2. Under webhook type choose **HTTP Request**, select **POST**, and enter `https://<project-ref>.supabase.co/functions/v1/notify-maintenance-order`.
 3. Add the headers `Content-Type: application/json` and `x-dorm-webhook-secret` with the exact value of `MAINTENANCE_WEBHOOK_SECRET`. Save the webhook and check Edge Function logs after creating a test maintenance order.
 
-Direct invocation accepts `{ "order_id": "<uuid>" }` with the session bearer token of the approved submitting student or an approved super admin. The function reads the canonical order and targets approved front office, supervisor, housekeeping and technician email addresses. Staff receive separate bilingual messages. The order link opens the detail view and preserves the destination through sign-in. Resend idempotency keys deduplicate batch retries. Retries are allowed for 23 hours after order creation, within the provider’s idempotency window. Database webhooks are the automatic delivery path. Provider failures appear in function logs and can be retried by an authorized invoke within that window.
+Direct invocation accepts `{ "order_id": "<uuid>" }` with the session bearer token of the approved submitting student, submitting supervisor, or an approved super admin. The function reads the canonical order and targets approved front office, supervisor, housekeeping and technician email addresses. Staff receive separate bilingual messages. The order link opens the detail view and preserves the destination through sign-in. Resend idempotency keys deduplicate batch retries. Retries are allowed for 23 hours after order creation, within the provider’s idempotency window. Database webhooks are the automatic delivery path. Provider failures appear in function logs and can be retried by an authorized invoke within that window.
 
 ### Push token registration
 

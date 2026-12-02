@@ -6,13 +6,11 @@ import { Dialog, EmptyOrders } from '../components/UI'
 import { categoryIds, maintenanceCategories } from '../config/maintenanceCategories'
 import { languageOf } from '../i18n'
 import { actionError, photoLink } from '../lib/dormData'
-import { allowedAction, ammanMinute, ammanVisit } from '../lib/maintenance'
+import { allowedActions, ammanMinute, ammanVisit, canSubmitOrder } from '../lib/maintenance'
 import { hasNativeCamera, takeMaintenancePhoto } from '../lib/nativeMobile'
 import { compressMaintenancePhoto } from '../lib/maintenancePhoto'
 import { usePortal } from '../state'
-import type { IssueCategory, MaintenanceOrder, OrderStatus, StarRating } from '../types/dorm'
-
-const statuses: OrderStatus[] = ['pending', 'accepted', 'scheduled', 'completed']
+import { orderStatuses, type IssueCategory, type MaintenanceOrder, type OrderStatus, type StarRating } from '../types/dorm'
 
 function usePhoto(photo: MaintenanceOrder['photo']) {
   const [result, setResult] = useState<{ photo: string; url?: string }>()
@@ -33,12 +31,12 @@ function usePhoto(photo: MaintenanceOrder['photo']) {
     failed: Boolean(result && result.photo === photo && !result.url) }
 }
 
-function Assignment({ room, floor, dormId }: { room?: string; floor?: string; dormId?: string }) {
+function Assignment({ room, floor, dormId, commonLocation = false }: { room?: string; floor?: string; dormId?: string; commonLocation?: boolean }) {
   const { t } = useTranslation()
-  return <dl className="facts order-facts">
-    <div><dt>{t('room')}</dt><dd><bdi>{room ?? '—'}</bdi></dd></div>
+  return <dl className={commonLocation ? 'facts order-facts order-location' : 'facts order-facts'}>
+    <div><dt>{t(commonLocation ? 'maintenanceLocation' : 'room')}</dt><dd><bdi>{room ?? '—'}</bdi></dd></div>
     <div><dt>{t('floor')}</dt><dd><bdi>{floor ?? '—'}</bdi></dd></div>
-    <div><dt>{t('dormId')}</dt><dd><bdi>{dormId ?? '—'}</bdi></dd></div>
+    {!commonLocation && <div><dt>{t('dormId')}</dt><dd><bdi>{dormId ?? '—'}</bdi></dd></div>}
   </dl>
 }
 
@@ -46,6 +44,7 @@ export function OrderForm({ close }: { close: () => void }) {
   const { t, i18n } = useTranslation()
   const { profile, submitOrder } = usePortal()
   const lang = languageOf(i18n.language)
+  const supervisor = profile.role === 'supervisor'
   const [category, setCategory] = useState<IssueCategory | ''>('')
   const [description, setDescription] = useState('')
   const [photo, setPhoto] = useState<File>()
@@ -76,9 +75,12 @@ export function OrderForm({ close }: { close: () => void }) {
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || cameraBusy || profile.role !== 'student') return
+    if (busy || cameraBusy || !canSubmitOrder(profile.role)) return
+    const fields = new FormData(event.currentTarget)
+    const room = supervisor ? String(fields.get('location') ?? '').trim() : profile.room
+    const floor = supervisor ? String(fields.get('floor') ?? '').trim() : profile.floor
     const issueDescription = description.trim()
-    if (!issueDescription || !category) { setError('requiredFields'); return }
+    if (!issueDescription || !category || (supervisor && (!room || !floor))) { setError('requiredFields'); return }
     setError('')
     setBusy(true)
     try {
@@ -89,9 +91,10 @@ export function OrderForm({ close }: { close: () => void }) {
       }
       const createdAt = new Date().toISOString()
       await submitOrder({
-        id: orderId, studentId: profile.id, room: profile.room, floor: profile.floor, dormId: profile.dormId,
+        id: orderId, submittedBy: profile.id, studentId: supervisor ? undefined : profile.id, room, floor,
+        dormId: supervisor ? undefined : profile.dormId,
         category, description: issueDescription, photo: attachment, status: 'pending', createdAt: createdAt,
-        timeline: [{ id: newId(), actorId: profile.id, actorName: profile.name, actorRole: 'student',
+        timeline: [{ id: newId(), actorId: profile.id, actorName: profile.name, actorRole: profile.role,
           occurredAt: createdAt, action: 'submitted', status: 'pending' }],
       })
       close()
@@ -99,8 +102,13 @@ export function OrderForm({ close }: { close: () => void }) {
     finally { setBusy(false) }
   }
   return <Dialog title={t('newOrder')} close={close} className="maintenance-dialog" explicitCloseOnly>
-    <Assignment room={profile.room} floor={profile.floor} dormId={profile.dormId} />
+    {!supervisor && <Assignment room={profile.room} floor={profile.floor} dormId={profile.dormId} />}
     <form onSubmit={submit}>
+      {supervisor && <div className="field-row">
+        <label>{t('floor')}<input required name="floor" type="number" min="0" max="2147483647" step="1" /></label>
+        <label>{t('maintenanceLocation')}<input required name="location" maxLength={120} dir="auto"
+          placeholder={t('maintenanceLocationExample')} /></label>
+      </div>}
       <label>{t('category')}<select required name="category" value={category} onChange={event => setCategory(event.target.value as IssueCategory)}>
         <option disabled value="">{t('chooseCategory')}</option>
         {categoryIds.map(id => <option key={id} value={id}>{maintenanceCategories[id][lang]}</option>)}
@@ -133,9 +141,10 @@ export function OrderRows({ orders }: { orders: MaintenanceOrder[] }) {
   const lang = languageOf(i18n.language)
   return <div className="maintenance-rows">{orders.map(order => {
     const category = maintenanceCategories[order.category]
+    const location = order.studentId ? order.dormId ?? t('roomWithNumber', { room: order.room ?? '—' }) : order.room
     return <button className="maintenance-row" key={order.id} onClick={() => navigate('maintenance/' + order.id)}>
       <span className="icon-tile green"><category.icon size={20} /></span>
-      <span className="order-row-copy"><strong>{category[lang]}</strong><small>{order.dormId ? <bdi>{order.dormId}</bdi> : t('roomWithNumber', { room: order.room ?? '—' })} · <bdi>{ammanMinute(order.createdAt)}</bdi></small></span>
+      <span className="order-row-copy"><strong>{category[lang]}</strong><small><bdi>{location}</bdi> · <bdi>{ammanMinute(order.createdAt)}</bdi></small></span>
       <span className="pill" data-status={order.status}>{t('status.' + order.status)}</span>
     </button>
   })}</div>
@@ -156,7 +165,7 @@ export function Maintenance() {
   const selected = visible.find(order => order.id === orderId)
   const close = () => navigate('maintenance')
   return <>
-    <div className="page-title"><h1>{t('maintenance')}</h1>{profile.role === 'student' &&
+    <div className="page-title"><h1>{t('maintenance')}</h1>{canSubmitOrder(profile.role) &&
       <button className="primary" onClick={newOrder}><Plus size={17} />{t('newOrder')}</button>}</div>
     <section className="panel">
       <div className="panel-heading"><h2>{t('orderHistory')}</h2><ClipboardList size={20} /></div>
@@ -165,7 +174,7 @@ export function Maintenance() {
           onChange={e => setQuery(e.target.value)} placeholder={t('searchPlaceholder')} /></span></label>
         <label>{t('filterStatus')}<select value={status} onChange={e => setStatus(e.target.value as typeof status)}>
           <option value="all">{t('allOrders')}</option>
-          {statuses.map(value => <option key={value} value={value}>{t('status.' + value)}</option>)}
+          {orderStatuses.map(value => <option key={value} value={value}>{t('status.' + value)}</option>)}
         </select></label>
       </div>
       {matching.length ? <OrderRows orders={matching} /> : visible.length ? <p className="panel-message">{t('noMatchingOrders')}</p> : <EmptyOrders />}
@@ -185,7 +194,7 @@ function OrderDetail({ order, close, lang }: { order: MaintenanceOrder; close: (
     {zoom && photo.url ? <img className="zoom-photo" src={photo.url} alt={t('attachment')} /> : <>
       <div className="order-detail-heading"><strong><category.icon size={20} />{category[lang]}</strong>
         <span className="pill" data-status={order.status}>{t('status.' + order.status)}</span></div>
-      <Assignment room={order.room} floor={order.floor} dormId={order.dormId} />
+      <Assignment room={order.room} floor={order.floor} dormId={order.dormId} commonLocation={!order.studentId} />
       <p className="order-description" dir="auto">{order.description}</p>
       {photo.url && <button className="photo-zoom-button" onClick={() => setZoom(true)} aria-label={t('zoomPhoto')}>
         <img src={photo.url} alt={t('attachment')} /><ZoomIn size={18} /></button>}
@@ -211,7 +220,7 @@ const stars: StarRating[] = [1, 2, 3, 4, 5]
 function OrderActions({ order }: { order: MaintenanceOrder }) {
   const { t } = useTranslation()
   const { profile, transitionOrder } = usePortal()
-  const action = allowedAction(order, profile)
+  const actions = allowedActions(order, profile)
   const [ratingOpen, setRatingOpen] = useState(false)
   const [rating, setRating] = useState<StarRating>()
   const [busy, setBusy] = useState(false)
@@ -233,10 +242,10 @@ function OrderActions({ order }: { order: MaintenanceOrder }) {
     if (!instant || Date.parse(instant) <= Date.now()) { setError('futureVisit'); return }
     void run({ kind: 'schedule', visit: local, note: String(fields.get('note') ?? '').trim() || undefined })
   }
-  if (!action) return null
+  if (!actions.length) return null
   return <section className="order-actions">
-    {action === 'accept' && <button className="primary" disabled={busy} onClick={() => void run({ kind: 'accept' })}>{t('acceptOrder')}</button>}
-    {action === 'schedule' && <form key={order.scheduledFor ?? 'initial'} onSubmit={schedule}>
+    {actions.includes('accept') && <button className="primary" disabled={busy} onClick={() => void run({ kind: 'accept' })}>{t('acceptOrder')}</button>}
+    {actions.includes('schedule') && <form key={order.scheduledFor ?? 'initial'} onSubmit={schedule}>
       <h3>{t(order.status === 'scheduled' ? 'rescheduleVisit' : 'scheduleVisit')}</h3>
       <div className="field-row"><label>{t('visitDate')}<input name="date" type="date" required defaultValue={visit[0]} /></label>
         <label>{t('visitTime')}<input name="time" type="time" required defaultValue={visit[1]} /></label></div>
@@ -244,7 +253,11 @@ function OrderActions({ order }: { order: MaintenanceOrder }) {
       <label>{t('technicianNote')}<textarea name="note" maxLength={1000} rows={2} defaultValue={order.progressNote} /></label>
       <button className="primary" disabled={busy}>{t(order.status === 'scheduled' ? 'rescheduleVisit' : 'scheduleVisit')}</button>
     </form>}
-    {action === 'complete' && (!ratingOpen
+    {actions.includes('finishWork') && <button type="button" className="primary" disabled={busy}
+      onClick={() => void run({ kind: 'finishWork' })}>{t('markWorkCompleted')}</button>}
+    {actions.includes('close') && <button type="button" className="primary" disabled={busy}
+      onClick={() => void run({ kind: 'close' })}>{t('closeMaintenanceOrder')}</button>}
+    {actions.includes('complete') && (!ratingOpen
       ? <button className="primary" onClick={() => setRatingOpen(true)}>{t('completeAndRate')}</button>
       : <form onSubmit={event => {
         event.preventDefault()

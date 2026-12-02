@@ -4,10 +4,11 @@ import { ChevronLeft, Clock3, GraduationCap, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AuthFrame } from '../components/AuthFrame'
 import { dormIdFor } from '../config/appConfig'
-import { userRoles, type UserProfile, type UserRole } from '../types/dorm'
+import type { UserProfile } from '../types/dorm'
 import { liveMode, supabase } from '../lib/supabase'
 
 type AuthPage = 'login' | 'register' | 'pending' | 'rejected'
+const publicStaffRoles = ['front_office', 'supervisor', 'housekeeping', 'technician'] as const
 interface AuthProps {
   page: AuthPage
   go: (page: AuthPage) => void
@@ -25,7 +26,6 @@ export function Auth({ page, go, login, pending, pendingName, signedIn, signOut,
   const [staff, setStaff] = useState(false)
   const [name, setName] = useState('')
   const [room, setRoom] = useState('')
-  const [role, setRole] = useState<UserRole>('front_office')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -36,13 +36,16 @@ export function Auth({ page, go, login, pending, pendingName, signedIn, signOut,
     const get = (key: string) => String(fields.get(key) ?? '').trim()
     const password = String(fields.get('password') ?? '')
     if (page === 'register') {
+      const requestedRole = get('requestedRole')
+      const role = staff ? publicStaffRoles.find(candidate => candidate === requestedRole) : 'student'
+      if (!role) { setError('invalidSignupRole'); return }
       if (!name.trim() || !get('phone') || (!staff && (!room.trim() || !get('studentNumber') || !get('floor')))) {
         setError('requiredFields')
         return
       }
       const profile: UserProfile = {
         id: newId(), name: name.trim(), status: 'pending',
-        role: staff ? role : 'student', email: get('email'), phone: get('phone'),
+        role, email: get('email'), phone: get('phone'),
         ...(!staff && { studentNumber: get('studentNumber'), floor: get('floor'),
           room: room.trim(), dormId: dormIdFor(name, room) }),
       }
@@ -80,8 +83,8 @@ export function Auth({ page, go, login, pending, pendingName, signedIn, signOut,
       <><span className="auth-icon">{page === 'login' ? <GraduationCap /> : <ShieldCheck />}</span><h1>{t(page === 'login' ? 'loginHeading' : 'createAccount')}</h1>
       <p>{t(page === 'login' ? liveMode ? 'liveLoginHint' : 'loginHint' : 'registerHint')}</p>
       <form onSubmit={submit}>
-        {page === 'register' && <><fieldset><legend>{t('accountType')}</legend><div className="segmented">{['student','staff'].map((type, i) => <button type="button" key={type} aria-pressed={staff === Boolean(i)} onClick={() => setStaff(Boolean(i))}>{t(type === 'student' ? 'roles.student' : 'staffOwner')}</button>)}</div></fieldset>
-          {staff && <label>{t('requestedRole')}<select value={role} onChange={e => setRole(e.target.value as UserRole)}>{userRoles.filter(r => r !== 'student' && r !== 'super_admin').map(r => <option key={r} value={r}>{t('roles.' + r)}</option>)}</select></label>}
+        {page === 'register' && <><fieldset><legend>{t('accountType')}</legend><div className="segmented">{['student','staff'].map((type, i) => <button type="button" key={type} aria-pressed={staff === Boolean(i)} onClick={() => setStaff(Boolean(i))}>{t(type === 'student' ? 'roles.student' : 'staffRegistration')}</button>)}</div></fieldset>
+          {staff && <label>{t('requestedRole')}<select name="requestedRole" required>{publicStaffRoles.map(role => <option key={role} value={role}>{t('roles.' + role)}</option>)}</select></label>}
           <label>{t('fullName')}<input required maxLength={150} autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></label></>}
         <label>{t('email')}<input type="email" name="email" required autoComplete="email" placeholder={!liveMode && page === 'login' ? 'sara@example.com' : undefined} /></label>
         <div>

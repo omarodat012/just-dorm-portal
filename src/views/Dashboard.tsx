@@ -20,7 +20,7 @@ export function Dashboard() {
   const stats = [
     { label: 'totalOrders', value: visible.length, icon: ClipboardList, color: 'green' },
     { label: 'inProgress', value: visible.filter(o => o.status === 'accepted' || o.status === 'scheduled').length, icon: Clock3, color: 'amber' },
-    { label: 'completed', value: visible.filter(o => o.status === 'completed').length, icon: CheckCheck, color: 'completed' },
+    { label: 'completed', value: visible.filter(o => o.status === 'completed' || o.status === 'closed').length, icon: CheckCheck, color: 'completed' },
   ]
   return <>
     <section className="welcome"><div className="hero-grid" aria-hidden="true"><div className="hero-stack"><i/><i/><i/></div></div><div className="welcome-copy">

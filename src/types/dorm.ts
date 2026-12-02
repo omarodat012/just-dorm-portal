@@ -6,14 +6,17 @@ export const userRoles = ['super_admin', 'owner', 'front_office', 'supervisor', 
 export type UserRole = typeof userRoles[number]
 export type AccountStatus = 'pending' | 'approved' | 'rejected'
 export type Language = 'ar' | 'en'
-export type OrderStatus = 'pending' | 'accepted' | 'scheduled' | 'completed'
+export const orderStatuses = ['pending', 'accepted', 'scheduled', 'completed', 'closed'] as const
+export type OrderStatus = typeof orderStatuses[number]
 export type IssueCategory = keyof typeof maintenanceCategories
-export type MaintenanceAction = 'submitted' | 'accepted' | 'scheduled' | 'rescheduled' | 'completed'
+export type MaintenanceAction = 'submitted' | 'accepted' | 'scheduled' | 'rescheduled' | 'completed' | 'work_completed' | 'closed'
 export type StarRating = 1 | 2 | 3 | 4 | 5
 export type MaintenanceCommand =
   | { kind: 'accept' }
   | { kind: 'schedule'; visit: string; note?: string }
   | { kind: 'complete'; rating: StarRating; feedback?: string }
+  | { kind: 'finishWork' }
+  | { kind: 'close' }
 
 export interface UserProfile {
   id: string
@@ -42,7 +45,8 @@ export interface OrderTimelineEvent {
 
 export interface MaintenanceOrder {
   id: string
-  studentId: string
+  submittedBy: string
+  studentId?: string
   room?: string
   floor?: string
   dormId?: string

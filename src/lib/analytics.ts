@@ -1,7 +1,5 @@
 import type { IssueCategory, MaintenanceOrder, OrderStatus, OrderTimelineEvent } from '../types/dorm'
 
-export const analyticsStatuses: OrderStatus[] = ['pending', 'accepted', 'scheduled', 'completed']
-
 export interface AuditRow { order: MaintenanceOrder; event: OrderTimelineEvent }
 
 function average(values: number[]) {
@@ -9,7 +7,7 @@ function average(values: number[]) {
 }
 
 export function maintenanceReport(orders: MaintenanceOrder[]) {
-  const statusCounts: Record<OrderStatus, number> = { pending: 0, accepted: 0, scheduled: 0, completed: 0 }
+  const statusCounts: Record<OrderStatus, number> = { pending: 0, accepted: 0, scheduled: 0, completed: 0, closed: 0 }
   const categories = new Map<IssueCategory, number>()
   const audit: AuditRow[] = []
   const acceptMinutes: number[] = []
@@ -24,7 +22,7 @@ export function maintenanceReport(orders: MaintenanceOrder[]) {
 
     const submitted = order.timeline.find(event => event.action === 'submitted')
     const accepted = order.timeline.find(event => event.action === 'accepted')
-    const completed = order.timeline.find(event => event.action === 'completed')
+    const completed = order.timeline.find(event => event.action === 'completed' || event.action === 'work_completed')
     if (submitted && accepted) addDuration(acceptMinutes, submitted.occurredAt, accepted.occurredAt)
     if (submitted && completed) addDuration(completionMinutes, submitted.occurredAt, completed.occurredAt)
     if (order.rating != null) {
@@ -33,8 +31,9 @@ export function maintenanceReport(orders: MaintenanceOrder[]) {
     }
   }
 
+  const completed = statusCounts.completed + statusCounts.closed
   return {
-    total: orders.length, active: orders.length - statusCounts.completed, completed: statusCounts.completed,
+    total: orders.length, active: orders.length - completed, completed,
     averageRating: average(ratingValues), averageAccept: average(acceptMinutes), averageCompletion: average(completionMinutes),
     statusCounts, categories: [...categories].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
     ratings: ratings.sort((a, b) => Date.parse(b.date) - Date.parse(a.date)),

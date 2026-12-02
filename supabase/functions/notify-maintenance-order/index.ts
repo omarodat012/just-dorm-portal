@@ -69,7 +69,7 @@ export async function handleRequest(request: Request) {
       if (error || !data.user) return reply(401, { error: 'Unauthorized' })
       const actor = await admin.from('profiles').select('id, role, status').eq('id', data.user.id).maybeSingle()
       if (actor.error) throw actor.error
-      if (actor.data?.status !== 'approved' || !['student', 'super_admin'].includes(actor.data.role)) return reply(403, { error: 'Forbidden' })
+      if (actor.data?.status !== 'approved' || !['student', 'supervisor', 'super_admin'].includes(actor.data.role)) return reply(403, { error: 'Forbidden' })
       caller = actor.data
     }
 
@@ -85,10 +85,12 @@ export async function handleRequest(request: Request) {
     if (typeof orderId !== 'string' || !uuid.test(orderId)) return reply(400, { error: 'Invalid order ID' })
 
     const { data: order, error } = await admin.from('maintenance_orders')
-      .select('id, student_id, room_number, floor_number, unique_dorm_id, category, description, created_at, photo_url')
-      .eq('id', orderId).maybeSingle<MailOrder & { student_id: string }>()
+      .select('id, submitted_by, student_id, room_number, floor_number, unique_dorm_id, category, description, created_at, photo_url')
+      .eq('id', orderId).maybeSingle<MailOrder & { submitted_by: string; student_id: string | null }>()
     if (error) throw error
-    if (!order || (caller?.role === 'student' && caller.id !== order.student_id)) return reply(404, { error: 'Order unavailable' })
+    if (!order || (caller && caller.role !== 'super_admin' && caller.id !== order.submitted_by)) {
+      return reply(404, { error: 'Order unavailable' })
+    }
     if (Date.now() - Date.parse(order.created_at) >= retryWindow) return reply(409, { error: 'The email delivery window has closed' })
 
     const resend = Deno.env.get('RESEND_API_KEY')?.trim()
@@ -99,8 +101,8 @@ export async function handleRequest(request: Request) {
     const from = Deno.env.get('MAINTENANCE_EMAIL_FROM')?.trim()
     if (!from || !portal) return reply(503, { error: 'Email sender or portal URL missing' })
 
-    const student = await admin.from('profiles').select('full_name').eq('id', order.student_id).single()
-    if (student.error) throw student.error
+    const submitter = await admin.from('profiles').select('full_name').eq('id', order.submitted_by).single()
+    if (submitter.error) throw submitter.error
     const recipients = new Set<string>()
     const pageSize = 250
     for (let offset = 0; ; offset += pageSize) {
@@ -113,7 +115,7 @@ export async function handleRequest(request: Request) {
       }
       if (data.length < pageSize) break
     }
-    const template = renderOrder(order, student.data.full_name, portal)
+    const template = renderOrder(order, submitter.data.full_name, portal, order.student_id === null)
     const addresses = [...recipients].sort()
     for (let offset = 0; offset < addresses.length; offset += batchSize) {
       const batch = addresses.slice(offset, offset + batchSize)

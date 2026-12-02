@@ -22,6 +22,7 @@
 .pill[data-status="scheduled"] {background:var(--blue-bg);color:var(--blue)}
 .pill[data-status="completed"],.icon-tile.completed {background:#dcfce7;color:#166534}
 .dark .pill[data-status="completed"],.dark .icon-tile.completed {background:#123328;color:#86efac}
+.pill[data-status="closed"] {background:var(--subtle);color:var(--muted);border:1px solid var(--line)}
 .pill[data-status="rejected"] {background:#ffe4e6;color:#9f1239}
 .dark .pill[data-status="rejected"] {background:#481d32;color:#fecdd3}
 .approval-tabs {max-width:660px}

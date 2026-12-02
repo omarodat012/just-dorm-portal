@@ -11,6 +11,7 @@
 .chart-track [data-status=pending] {background:#c88223}
 .chart-track [data-status=scheduled] {background:#6366f1}
 .chart-track [data-status=completed] {background:#248964}
+.chart-track [data-status=closed] {background:#64748b}
 .ratings-feed li {padding:13px 20px}
 .ratings-feed li + li {border-top:1px solid var(--line)}
 .ratings-feed p {overflow-wrap:anywhere;font-size:.9rem;margin:5px 0}
