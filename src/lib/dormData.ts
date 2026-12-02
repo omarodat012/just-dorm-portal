@@ -18,8 +18,18 @@ function profile(row: DbProfile): UserProfile {
     floor: row.floor_number == null ? undefined : String(row.floor_number), room: row.room_number ?? undefined,
     dormId: row.unique_dorm_id ?? undefined, permissions: row.permissions }
 }
+export class ProfileReadError extends Error {
+  constructor(readonly status: number) {
+    super('Unable to read the dorm profile')
+  }
+  get retryable() {
+    return this.status === 0 || this.status === 408 || this.status === 429 || this.status >= 500
+  }
+}
 export async function readProfile(id: string) {
-  return profile(unwrap(await client().from('profiles').select('*').eq('id', id).single<DbProfile>()))
+  const result = await client().from('profiles').select('*').eq('id', id).single<DbProfile>()
+  if (result.error) throw new ProfileReadError(result.status)
+  return profile(result.data)
 }
 export async function readData(actor: UserProfile) {
   const reviewer = ['super_admin', 'supervisor', 'front_office'].includes(actor.role)

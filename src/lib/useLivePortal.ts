@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { liveMode, supabase } from './supabase'
-import { readData, readProfile } from './dormData'
+import { ProfileReadError, readData, readProfile } from './dormData'
 import { useAuthSession } from './authSession'
 import type { UserProfile } from '../types/dorm'
 
@@ -37,8 +37,14 @@ export function useLivePortal() {
         } catch {
           if (current) setSnapshot(previous => ({ ...previous, profile, failed: true }))
         }
-      } catch {
-        if (current) { setSnapshot(undefined); setFailedUser(portalUserId!) }
+      } catch (error) {
+        if (current) {
+          const retryable = error instanceof ProfileReadError && error.retryable
+          // Returning from a system picker refetches the profile. Keep the last
+          // verified snapshot for this session while a transient failure resolves.
+          setSnapshot(previous => retryable && previous && previous.profile.id === portalUserId ? { ...previous, failed: true } : undefined)
+          setFailedUser(portalUserId!)
+        }
       } finally {
         running = false
         if (queued) { queued = false; void sync() }
@@ -67,9 +73,10 @@ export function useLivePortal() {
       void client.removeChannel(channel)
     }
   }, [portalUserId])
+  const verifiedSnapshot = portalUserId && snapshot?.profile.id === portalUserId ? snapshot : undefined
   return {
-    userId, recovery, snapshot: portalUserId && snapshot?.profile.id === portalUserId ? snapshot : undefined, refresh,
-    error: liveMode && (!supabase || Boolean(userId && failedUser === userId)),
+    userId, recovery, snapshot: verifiedSnapshot, refresh,
+    error: liveMode && (!supabase || Boolean(portalUserId && failedUser === portalUserId && !verifiedSnapshot)),
   }
 }
 

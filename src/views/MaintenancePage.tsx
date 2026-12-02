@@ -1,5 +1,5 @@
 import { newId } from '../lib/newId'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Camera, ClipboardList, Plus, Search, Star, ZoomIn } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Dialog, EmptyOrders } from '../components/UI'
@@ -46,29 +46,39 @@ export function OrderForm({ close }: { close: () => void }) {
   const { t, i18n } = useTranslation()
   const { profile, submitOrder } = usePortal()
   const lang = languageOf(i18n.language)
+  const [category, setCategory] = useState<IssueCategory | ''>('')
+  const [description, setDescription] = useState('')
   const [photo, setPhoto] = useState<File>()
   const preview = usePhoto(photo)
   const [orderId] = useState(() => newId())
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [cameraBusy, setCameraBusy] = useState(false)
+  function selectPhoto(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const selected = input.files?.[0]
+    if (!selected) return
+    setPhoto(selected)
+    setError('')
+    input.value = ''
+  }
   async function capture() {
     if (cameraBusy || busy) return
     setCameraBusy(true)
-    setError('')
     try {
       const captured = await takeMaintenancePhoto()
-      if (captured) setPhoto(captured)
+      if (captured) {
+        setPhoto(captured)
+        setError('')
+      }
     } catch { setError('cameraUnavailable') }
     finally { setCameraBusy(false) }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || cameraBusy || profile.role !== 'student') return
-    const data = new FormData(event.currentTarget)
-    const description = String(data.get('description') ?? '').trim()
-    const category = data.get('category') as IssueCategory
-    if (!description || !categoryIds.includes(category)) { setError('requiredFields'); return }
+    const issueDescription = description.trim()
+    if (!issueDescription || !category) { setError('requiredFields'); return }
     setError('')
     setBusy(true)
     try {
@@ -80,7 +90,7 @@ export function OrderForm({ close }: { close: () => void }) {
       const createdAt = new Date().toISOString()
       await submitOrder({
         id: orderId, studentId: profile.id, room: profile.room, floor: profile.floor, dormId: profile.dormId,
-        category, description, photo: attachment, status: 'pending', createdAt: createdAt,
+        category, description: issueDescription, photo: attachment, status: 'pending', createdAt: createdAt,
         timeline: [{ id: newId(), actorId: profile.id, actorName: profile.name, actorRole: 'student',
           occurredAt: createdAt, action: 'submitted', status: 'pending' }],
       })
@@ -88,27 +98,31 @@ export function OrderForm({ close }: { close: () => void }) {
     } catch (error) { setError(actionError(error)) }
     finally { setBusy(false) }
   }
-  return <Dialog title={t('newOrder')} close={close} className="maintenance-dialog">
+  return <Dialog title={t('newOrder')} close={close} className="maintenance-dialog" explicitCloseOnly>
     <Assignment room={profile.room} floor={profile.floor} dormId={profile.dormId} />
     <form onSubmit={submit}>
-      <label>{t('category')}<select required name="category" defaultValue="">
+      <label>{t('category')}<select required name="category" value={category} onChange={event => setCategory(event.target.value as IssueCategory)}>
         <option disabled value="">{t('chooseCategory')}</option>
         {categoryIds.map(id => <option key={id} value={id}>{maintenanceCategories[id][lang]}</option>)}
       </select></label>
-      <label>{t('description')}<textarea required name="description" rows={4} maxLength={4000} placeholder={t('descriptionPlaceholder')} /></label>
+      <label>{t('description')}<textarea required name="description" rows={4} maxLength={4000} placeholder={t('descriptionPlaceholder')}
+        value={description} onChange={event => setDescription(event.target.value)} /></label>
       <div className="photo-inputs">
-        <label>{t('photo')}<input type="file" accept="image/*" onChange={e => { if (e.target.files?.[0]) setPhoto(e.target.files[0]); e.target.value = '' }} /></label>
+        <label>{t('photo')}<input type="file" accept="image/*" onChange={selectPhoto} /></label>
         {hasNativeCamera ? <button type="button" className="camera-input native-camera-button"
           disabled={cameraBusy || busy} onClick={() => void capture()}><Camera size={17} />{t('useCamera')}</button>
           : <label className="camera-input"><Camera size={17} />{t('useCamera')}<input type="file" accept="image/*" capture="environment"
-            onChange={e => { if (e.target.files?.[0]) setPhoto(e.target.files[0]); e.target.value = '' }} /></label>}
+            onChange={selectPhoto} /></label>}
       </div>
       {photo && <div className="photo-preview">
         {preview.url && <img src={preview.url} alt={t('attachment')} />}
         <bdi>{photo.name}</bdi><button type="button" className="text-btn" onClick={() => setPhoto(undefined)}>{t('removePhoto')}</button>
       </div>}
       {error && <p className="error" role="alert">{t(error)}</p>}
-      <button className="primary" disabled={busy || cameraBusy}>{t(busy ? 'loading' : 'submitOrder')}</button>
+      <div className="order-form-actions">
+        <button type="button" className="text-btn" onClick={close}>{t('cancel')}</button>
+        <button type="submit" className="primary" disabled={busy || cameraBusy}>{t(busy ? 'loading' : 'submitOrder')}</button>
+      </div>
     </form>
   </Dialog>
 }

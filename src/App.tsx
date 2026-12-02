@@ -33,7 +33,8 @@ export function App() {
   const [changes, setChanges] = useState<RoomChangeRequest[]>([])
   const [registrations, setRegistrations] = useState<UserProfile[]>([])
   const [previewOpen, setPreviewOpen] = useState(false)
-  const [modal, setModal] = useState<'order' | 'menu' | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [orderDraft, setOrderDraft] = useState<{ userId: string } | null>(null)
   const [signOutError, setSignOutError] = useState(false)
   const [pushRetry, setPushRetry] = useState(0)
   const live = useLivePortal()
@@ -70,15 +71,20 @@ export function App() {
   }
   const auth = route === 'login' || route === 'register' || route === 'pending' || route === 'rejected'
   const ready = !liveMode || live.userId === null || Boolean(liveProfile)
+  const orderUserId = !auth && !recoveryPage && profile?.status === 'approved' && role === 'student' ? profile.id : undefined
+  useEffect(() => {
+    // Never restore a draft into a different or no-longer-approved session.
+    setOrderDraft(draft => draft?.userId === orderUserId ? draft : null)
+  }, [orderUserId])
   const navigate = (next: string) => {
-    setModal(null)
+    setMenuOpen(false)
     setPreviewOpen(false)
     if (next !== readRoute()) window.location.hash = next
     setPage(next)
     window.scrollTo(0, 0)
   }
   useEffect(() => {
-    const sync = () => { setPage(readRoute()); setModal(null); setPreviewOpen(false) }
+    const sync = () => { setPage(readRoute()); setMenuOpen(false); setPreviewOpen(false) }
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
   }, [])
@@ -136,7 +142,9 @@ export function App() {
   return <PortalContext.Provider value={{
     profile, registrations: liveMode ? data?.people ?? [] : registrations,
     orders: liveMode ? data?.orders ?? [] : demo.orders, changes: liveMode ? data?.rooms ?? [] : changes,
-    navigate, orderId, newOrder: () => setModal('order'),
+    navigate, orderId, newOrder: () => {
+      if (orderUserId) setOrderDraft(draft => draft ?? { userId: orderUserId })
+    },
     reviewAccount: async (id, decision) => {
       if (liveMode) await mutate('review_registration', { profile_id: id, decision })
       else setRegistrations(prev => prev.map(p => p.id === id ? { ...p, status: decision } : p))
@@ -176,7 +184,7 @@ export function App() {
     <div className={'shell ' + (showPreview ? 'with-preview' : '')}>
       <aside className="sidebar"><div className="sidebar-brand"><Brand /></div>{nav}<div className="university"><span><Landmark size={20} /></span><div><strong>{t('universityShort')}</strong><small>{appConfig.university[lang]}</small></div></div></aside>
       <div className="workspace"><header className="topbar"><div className="breadcrumb"><PanelLeft size={18} /><span>{t('workspace')}</span><ChevronRight className="chev" size={14} /><strong>{title}</strong></div>
-        <div className="mobile-brand"><button className="icon-btn" onClick={() => setModal('menu')} aria-label={t('navigation')}><Menu /></button><Brand /></div>
+        <div className="mobile-brand"><button className="icon-btn" onClick={() => setMenuOpen(true)} aria-label={t('navigation')}><Menu /></button><Brand /></div>
         <div className="header-tools"><LanguageButton /><ThemeButton />
         <NotificationBell key={profile.id} items={notifications} unread={unread} markRead={markRead} openOrder={id => navigate('maintenance/' + id)} />
         <AccountMenu profile={profile} navigate={navigate} signOut={() => void signOut()} /></div></header>
@@ -186,14 +194,15 @@ export function App() {
         </main></div>
       <nav className="bottom-nav" aria-label={t('navigation')}>{navButton('dashboard','dashboard',LayoutDashboard)}
         {modules.filter(m => m.id === 'maintenance' || m.id === 'profile').map(m => navButton(m.id,m.labelKey,m.icon))}
-        <button className="nav-item" onClick={() => setModal('menu')}><Ellipsis size={19} />{t('more')}</button></nav>
+        <button className="nav-item" onClick={() => setMenuOpen(true)}><Ellipsis size={19} />{t('more')}</button></nav>
       {showPreview && <div className="dev-bar">
         {previewOpen && <div className="role-panel" id="role-options">{userRoles.map(r => <button key={r} aria-pressed={role === r} onClick={() => chooseRole(r)}>{t('roles.' + r)}{role === r && <Check size={14} />}</button>)}</div>}
         <button className="dev-toggle" aria-expanded={previewOpen} onClick={() => setPreviewOpen(!previewOpen)}>
           <span className="dev-title"><span className="terminal"><Terminal size={16} /></span>{t('devSwitcher')}</span><span className="dev-current"><Code2 size={15} /><span>{t('previewing')}</span><b>{t('roles.' + role)}</b><ChevronDown size={16} className={previewOpen ? '' : 'up'} /></span>
         </button></div>}
-      {modal === 'order' && role === 'student' && <OrderForm close={() => setModal(null)} />}
-      {modal === 'menu' && <Dialog title={t('navigation')} close={() => setModal(null)}>{nav}<div className="drawer-school"><Building2 size={17} />{appConfig.university[lang]}</div></Dialog>}
+      {orderDraft && orderDraft.userId === orderUserId &&
+        <OrderForm close={() => setOrderDraft(draft => draft === orderDraft ? null : draft)} />}
+      {menuOpen && <Dialog title={t('navigation')} close={() => setMenuOpen(false)}>{nav}<div className="drawer-school"><Building2 size={17} />{appConfig.university[lang]}</div></Dialog>}
     </div>
   </PortalContext.Provider>
 }

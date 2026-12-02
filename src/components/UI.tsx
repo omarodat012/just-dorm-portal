@@ -18,7 +18,9 @@ export function LanguageButton() {
     <Globe2 size={16} /><span lang={arabic ? 'en' : 'ar'}>{arabic ? 'EN' : 'عربي'}</span></button>
 }
 
-export function Dialog({ title, close, children, className }: { title: string; close: () => void; children: ReactNode; className?: string }) {
+export function Dialog({ title, close, children, className, explicitCloseOnly = false }: {
+  title: string; close: () => void; children: ReactNode; className?: string; explicitCloseOnly?: boolean
+}) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -26,8 +28,14 @@ export function Dialog({ title, close, children, className }: { title: string; c
     dialog.showModal()
     return () => dialog.close()
   }, [])
-  return <dialog ref={ref} className={className} aria-label={title} onCancel={event => { event.preventDefault(); close() }} onClick={event => { if (event.target === ref.current) close() }}>
-    <div className="dialog-content"><div className="panel-heading"><h2>{title}</h2><button className="icon-btn" onClick={close} aria-label={t('close')}><X size={20} /></button></div>{children}</div>
+  return <dialog ref={ref} className={className} aria-label={title}
+    onCancel={event => {
+      if (event.target !== ref.current) return
+      event.preventDefault()
+      if (!explicitCloseOnly) close()
+    }}
+    onClick={event => { if (!explicitCloseOnly && event.target === ref.current) close() }}>
+    <div className="dialog-content"><div className="panel-heading"><h2>{title}</h2><button type="button" className="icon-btn" onClick={close} aria-label={t('close')}><X size={20} /></button></div>{children}</div>
   </dialog>
 }
 

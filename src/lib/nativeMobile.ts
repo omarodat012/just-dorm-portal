@@ -17,7 +17,11 @@ export async function takeMaintenancePhoto(): Promise<File | undefined> {
   try {
     ({ webPath } = await Camera.takePhoto({ quality: 92, targetWidth: 1600, targetHeight: 1600 }))
   } catch (error) {
-    if (error instanceof Error && /cancel/i.test(error.message)) return
+    if (typeof error === 'object' && error !== null && (
+      ('code' in error && error.code === 'OS-PLUG-CAMR-0006') ||
+      ('name' in error && error.name === 'AbortError') ||
+      ('message' in error && typeof error.message === 'string' && /cancel/i.test(error.message))
+    )) return
     throw error
   }
   if (!webPath) throw new Error('Camera image is unavailable')
