@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
-import { maintenanceCategoryLabels as maintenanceCategories } from '../_shared/maintenanceCategories.ts'
+import { renderOrder, type MailOrder } from './email-template.ts'
 
 const staffRoles = ['front_office', 'supervisor', 'housekeeping', 'technician']
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
@@ -7,10 +7,6 @@ const emailAddress = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const retryWindow = 23 * 60 * 60 * 1000
 const batchSize = 100
 const encode = new TextEncoder()
-const amman = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: 'Asia/Amman', year: 'numeric', month: '2-digit', day: '2-digit',
-  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-})
 
 function getPortalUrl() {
   try {
@@ -32,51 +28,6 @@ async function matchesSecret(provided: string, expected: string) {
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown> : {}
-}
-
-function escapeHtml(value: unknown) {
-  return String(value ?? '—').replace(/[&<>"']/g, character =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
-}
-
-type MailOrder = {
-  id: string; student_id: string; room_number: string | null; floor_number: number | null
-  unique_dorm_id: string | null; category: string; description: string; created_at: string
-}
-
-function renderOrder(order: MailOrder, name: string, portal: URL) {
-  const category = Object.hasOwn(maintenanceCategories, order.category)
-    ? maintenanceCategories[order.category as keyof typeof maintenanceCategories] : maintenanceCategories.other
-  const timestamp = amman.format(new Date(order.created_at))
-  const link = new URL(portal)
-  link.hash = 'maintenance/' + order.id
-  const section = (lang: 'en' | 'ar') => {
-    const ar = lang === 'ar'
-    const pairs = [
-      [ar ? 'اسم الطالبة' : 'Student name', name],
-      [ar ? 'معرّف السكن' : 'Dorm ID', order.unique_dorm_id],
-      [ar ? 'الغرفة' : 'Room', order.room_number],
-      [ar ? 'الطابق' : 'Floor', order.floor_number],
-      [ar ? 'الفئة' : 'Category', category[lang]],
-      [ar ? 'وقت الإرسال (عمّان)' : 'Submitted (Amman time)', timestamp],
-    ]
-    const rows = pairs.map(([label, value]) =>
-      `<tr><th scope="row" style="text-align:${ar ? 'right' : 'left'};padding:6px 8px">${label}</th><td style="padding:6px 8px"><bdi>${escapeHtml(value)}</bdi></td></tr>`).join('')
-    const html = `<section lang="${lang}" dir="${ar ? 'rtl' : 'ltr'}" style="background:#f5f1ff;padding:20px;margin:12px 0;border-radius:12px">
-      <h2 style="color:#4c1d95;margin-top:0">${ar ? 'طلب صيانة جديد' : 'New maintenance order'}</h2>
-      <table>${rows}</table><h3>${ar ? 'وصف المشكلة' : 'Issue description'}</h3>
-      <p dir="auto">${escapeHtml(order.description).replace(/\r?\n/g, '<br>')}</p>
-      <a href="${escapeHtml(link.href)}" style="color:#5b21b6;font-weight:bold">${ar ? 'عرض الطلب في البوابة' : 'Open order in portal'}</a>
-    </section>`
-    return { html, text: [...pairs.map(([label, value]) => `${label}: ${value ?? '—'}`), order.description, link.href].join('\n') }
-  }
-  const en = section('en')
-  const ar = section('ar')
-  return {
-    subject: 'New maintenance order | طلب صيانة جديد',
-    html: `<!doctype html><html lang="en"><body style="font-family:Arial,sans-serif;color:#211833"><main style="max-width:620px;margin:auto">${en.html}${ar.html}</main></body></html>`,
-    text: en.text + '\n\n' + ar.text,
-  }
 }
 
 function serverKey() {
@@ -134,8 +85,8 @@ export async function handleRequest(request: Request) {
     if (typeof orderId !== 'string' || !uuid.test(orderId)) return reply(400, { error: 'Invalid order ID' })
 
     const { data: order, error } = await admin.from('maintenance_orders')
-      .select('id, student_id, room_number, floor_number, unique_dorm_id, category, description, created_at')
-      .eq('id', orderId).maybeSingle<MailOrder>()
+      .select('id, student_id, room_number, floor_number, unique_dorm_id, category, description, created_at, photo_url')
+      .eq('id', orderId).maybeSingle<MailOrder & { student_id: string }>()
     if (error) throw error
     if (!order || (caller?.role === 'student' && caller.id !== order.student_id)) return reply(404, { error: 'Order unavailable' })
     if (Date.now() - Date.parse(order.created_at) >= retryWindow) return reply(409, { error: 'The email delivery window has closed' })
