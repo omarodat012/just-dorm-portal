@@ -8,6 +8,9 @@ export async function syncNativeStatusBar(dark: boolean) {
   try {
     const { StatusBar, Style } = await import('@capacitor/status-bar')
     await StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light })
+    if (Capacitor.getPlatform() === 'android') {
+      await StatusBar.setBackgroundColor({ color: dark ? '#12100E' : '#FAF7F2' })
+    }
   } catch { /* The web theme still applies if the native bar is unavailable. */ }
 }
 

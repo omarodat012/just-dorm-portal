@@ -118,10 +118,10 @@ export function App() {
   if (checkingRecovery) return <AuthFrame><p role="status">{t('checkingResetLink')}</p></AuthFrame>
   if (recoveryPage) return <PasswordRecovery key={recoveryPage} page={recoveryPage} canReset={live.recovery === 'ready'} updated={live.recovery === 'completed'} cancel={signOut} cancelFailed={signOutError}
     go={next => { finishRecovery(); navigate(next) }} />
-  if (!ready || live.error) return <div className="auth"><main className="auth-panel"><p role="status">{t(live.error ? 'connectionError' : 'loading')}</p>
+  if (!ready || live.error) return <AuthFrame><p role="status">{t(live.error ? 'connectionError' : 'loading')}</p>
     {live.error && <button className="primary" onClick={live.refresh}>{t('tryAgain')}</button>}
     {live.error && live.userId && <button className="text-btn" onClick={() => void signOut()}>{t('signOut')}</button>}
-    {signOutError && <p role="alert">{t('actionError')}</p>}</main></div>
+    {signOutError && <p role="alert">{t('actionError')}</p>}</AuthFrame>
   if (auth) return <Auth key={route} page={route as 'login' | 'register' | 'pending' | 'rejected'} go={navigate}
     login={() => chooseRole('student')} pending={p => { if (!liveMode) setRegistrations(prev => [...prev,p]); navigate('pending') }}
     pendingName={liveProfile?.name ?? registrations.at(-1)?.name ?? t('resident')} signedIn={Boolean(live.userId)}

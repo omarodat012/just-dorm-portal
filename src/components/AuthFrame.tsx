@@ -4,8 +4,8 @@ import { Brand, LanguageButton } from './UI'
 
 export function AuthFrame({ children }: { children: ReactNode }) {
   return <div className="auth">
-    <header><Brand /><div className="header-tools"><LanguageButton /><ThemeButton /></div></header>
-    <main className="auth-panel">{children}</main>
+    <header className="auth-tools"><div className="header-tools"><LanguageButton /><ThemeButton /></div></header>
+    <main className="auth-panel"><Brand masthead />{children}</main>
   </div>
 }
 

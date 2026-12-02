@@ -1,4 +1,4 @@
-# JUST Dorm Portal
+# Helen House | هيلين هاوس
 
 This file is the project contract for the bilingual female student residence portal at Jordan University of Science and Technology. Update it alongside changes to roles, approval rules, order transitions, service registration, and integration boundaries.
 
@@ -21,14 +21,14 @@ Phase 1 provides browser-local views for registration, approvals, maintenance in
 
 ### Configuration and layout
 
-- `src/config/appConfig.ts` owns the English and Arabic portal names, university subtitle, default language, display time zone, and feature flags. The default English name is **JUST Dorm Portal**. The header brand and browser title follow this configuration. The HTML title is a first-paint fallback.
+- `src/config/appConfig.ts` owns the localized Helen House name, Student Residence Portal subtitle, university affiliation and deployment-relative logo URL. It also sets the default language, display time zone and feature flags. Both the header and browser title follow the active language.
 - `src/types/dorm.ts` defines roles, account and order states, profiles, orders, timeline events, room/ID requests and module descriptors. Stable machine identifiers remain identical in both languages.
 - `src/config/servicesRegistry.ts` owns module identifiers, translation keys, icon components, allowed roles, navigation groups, availability and view components.
 - `src/i18n/index.ts` initializes the active language before React renders, sets the root element's `lang` and `dir`, and restores the language preference on reload. Dictionaries live in `src/i18n/locales/en.json` and `ar.json`. Each user-facing key needs an entry in both.
 - `src/App.tsx` owns shell and preview state, hash routes, document-level navigation and the role switcher. Views consume typed state through `src/state.tsx`. Hash routing supports static hosting and a future native web view.
 - `src/views/` contains dashboard, authentication and module views. Shared accessible dialog, brand, language and empty-state elements live in `src/components/`.
 - `src/styles.css` defines the shared shell and responsive layouts. Inter and Cairo load from Google Fonts in `index.html` with system fallbacks. Logical CSS properties mirror navigation and controls. The mobile menu exposes every permitted module. The bottom navigation prioritizes frequently used destinations.
-- `src/appearance.css` defines the light and dark violet palettes and the dashboard gradient. The original campus illustration remains available in `public/campus.jpg`.
+- `public/helen-logo.png` is the official brand artwork. The portal opens in warm obsidian and gold and remembers a user's choice of warm ivory. Shared theme and semantic status colors live in `src/appearance.css`.
 
 ## Identity and authorization
 
@@ -135,7 +135,7 @@ Verify the sending domain in Resend. In the Supabase Edge Function secrets, set 
 | Secret | Value |
 | --- | --- |
 | `RESEND_API_KEY` | A Resend API key with sending access. The function logs a skipped delivery if the key is unset. |
-| `MAINTENANCE_EMAIL_FROM` | A verified sender such as `JUST Dorm Portal <maintenance@your-verified-domain.example>`. |
+| `MAINTENANCE_EMAIL_FROM` | A verified sender such as `Helen House <maintenance@your-verified-domain.example>`. |
 | `PORTAL_URL` | The public HTTPS URL of the deployed portal, including its path if hosted under a subdirectory. |
 | `MAINTENANCE_WEBHOOK_SECRET` | A generated random secret shared with the database webhook. Use at least 32 random bytes. |
 

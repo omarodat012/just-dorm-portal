@@ -1,14 +1,17 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { ClipboardList, Globe2, GraduationCap, Wrench, X } from 'lucide-react'
+import { ClipboardList, Globe2, Wrench, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { appConfig } from '../config/appConfig'
 import { languageOf } from '../i18n'
 
-export function Brand() {
+export function Brand({ masthead = false }: { masthead?: boolean }) {
   const { i18n } = useTranslation()
   const lang = languageOf(i18n.language)
-  return <div className="brand"><span className="brand-symbol"><GraduationCap size={26} /></span>
-    <div><strong>{appConfig.name[lang]}</strong><small>{lang === 'ar' ? 'سكن الطالبات' : 'Student housing'}</small></div></div>
+  return <div className={masthead ? 'auth-brand' : 'brand'}>
+    {masthead ? <img className="auth-logo" src={appConfig.logo} alt="" />
+      : <span className="brand-symbol"><img src={appConfig.logo} alt="" /></span>}
+    <div><strong>{appConfig.name[lang]}</strong><small>{appConfig.subtitle[lang]}</small></div>
+  </div>
 }
 
 export function LanguageButton() {

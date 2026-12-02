@@ -23,7 +23,7 @@ export function Dashboard() {
     { label: 'completed', value: visible.filter(o => o.status === 'completed' || o.status === 'closed').length, icon: CheckCheck, color: 'completed' },
   ]
   return <>
-    <section className="welcome"><div className="hero-grid" aria-hidden="true"><div className="hero-stack"><i/><i/><i/></div></div><div className="welcome-copy">
+    <section className="welcome"><div className="hero-grid" aria-hidden="true"><div className="hero-emblem"><img src={appConfig.logo} alt="" /></div></div><div className="welcome-copy">
       <span className="hero-tag"><GraduationCap size={15} />{t(student ? 'residentWorkspace' : 'staffWorkspace')}</span>
       <h1>{t('welcome', { name: profile.name.split(' ')[0] })}</h1>
       <p>{t(student ? 'welcomeStudent' : 'welcomeStaff')}</p>

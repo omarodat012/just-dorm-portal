@@ -1,6 +1,6 @@
 import { newId } from '../lib/newId'
 import { useState, type FormEvent } from 'react'
-import { ChevronLeft, Clock3, GraduationCap, ShieldCheck } from 'lucide-react'
+import { ChevronLeft, Clock3 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AuthFrame } from '../components/AuthFrame'
 import { dormIdFor } from '../config/appConfig'
@@ -80,7 +80,7 @@ export function Auth({ page, go, login, pending, pendingName, signedIn, signOut,
       {signedIn && page === 'pending' && <button className="primary" onClick={refresh}>{t('refreshStatus')}</button>}
       <button className={signedIn ? 'text-btn' : 'primary'} onClick={signedIn ? signOut : () => go('login')}>{t(signedIn ? 'signOut' : 'backLogin')}</button>
       {signOutError && <p role="alert">{t('actionError')}</p>}</> :
-      <><span className="auth-icon">{page === 'login' ? <GraduationCap /> : <ShieldCheck />}</span><h1>{t(page === 'login' ? 'loginHeading' : 'createAccount')}</h1>
+      <><h1>{t(page === 'login' ? 'loginHeading' : 'createAccount')}</h1>
       <p>{t(page === 'login' ? liveMode ? 'liveLoginHint' : 'loginHint' : 'registerHint')}</p>
       <form onSubmit={submit}>
         {page === 'register' && <><fieldset><legend>{t('accountType')}</legend><div className="segmented">{['student','staff'].map((type, i) => <button type="button" key={type} aria-pressed={staff === Boolean(i)} onClick={() => setStaff(Boolean(i))}>{t(type === 'student' ? 'roles.student' : 'staffRegistration')}</button>)}</div></fieldset>

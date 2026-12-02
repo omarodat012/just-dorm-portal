@@ -4,17 +4,15 @@ import { useTranslation } from 'react-i18next'
 import { syncNativeStatusBar } from '../lib/nativeMobile'
 import type { UserProfile } from '../types/dorm'
 
-const system = window.matchMedia('(prefers-color-scheme: dark)')
 let preference: string | null = null
 try { preference = localStorage.getItem('just.theme') } catch { /* Optional storage */ }
 function applyTheme() {
-  const dark = preference ? preference === 'dark' : system.matches
+  const dark = preference !== 'light'
   document.documentElement.classList.toggle('dark', dark)
   void syncNativeStatusBar(dark)
   window.dispatchEvent(new Event('portal-theme'))
 }
 applyTheme()
-system.addEventListener('change', applyTheme)
 function subscribe(listener: () => void) {
   window.addEventListener('portal-theme', listener)
   return () => window.removeEventListener('portal-theme', listener)

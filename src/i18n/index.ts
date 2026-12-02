@@ -14,6 +14,9 @@ function applyLanguage(value: string) {
   document.documentElement.lang = lang
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
   document.title = appConfig.name[lang]
+  const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
+  if (manifest) manifest.href = import.meta.env.BASE_URL + (lang === 'ar' ? 'manifest.ar.webmanifest' : 'manifest.webmanifest')
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', appConfig.name[lang])
   try { localStorage.setItem('just.language', lang) } catch { /* Storage is optional. */ }
 }
 

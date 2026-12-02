@@ -7,11 +7,12 @@
 .analytics-bars {padding:15px 20px;display:grid;gap:13px}
 .analytics-bars li>div:first-child,.rating-row {display:flex;justify-content:space-between;align-items:center;gap:10px}
 .chart-track {background:var(--subtle);border-radius:6px;overflow:hidden;margin-top:6px}
-.chart-track span {display:block;height:7px;border-radius:6px;background:#8b5cf6}
-.chart-track [data-status=pending] {background:#c88223}
-.chart-track [data-status=scheduled] {background:#6366f1}
-.chart-track [data-status=completed] {background:#248964}
-.chart-track [data-status=closed] {background:#64748b}
+.chart-track span {display:block;height:7px;border-radius:6px;background:var(--chart-bar)}
+.chart-track [data-status=pending] {background:var(--amber)}
+.chart-track [data-status=accepted] {background:var(--accepted)}
+.chart-track [data-status=scheduled] {background:var(--blue)}
+.chart-track [data-status=completed] {background:var(--completed)}
+.chart-track [data-status=closed] {background:var(--closed)}
 .ratings-feed li {padding:13px 20px}
 .ratings-feed li + li {border-top:1px solid var(--line)}
 .ratings-feed p {overflow-wrap:anywhere;font-size:.9rem;margin:5px 0}

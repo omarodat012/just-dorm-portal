@@ -16,7 +16,7 @@ export function buildAccountApprovedEmail({ name, portal, uniqueDormId }: NamedR
         { label: 'الاسم', value: name, direction: 'auto' },
         ...(uniqueDormId ? [{ label: 'معرّف السكن', value: uniqueDormId, direction: 'ltr' as const }] : []),
       ],
-      callout: { text: 'وافقت إدارة السكن على حسابك. يمكنك الآن تسجيل الدخول إلى بوابة سكن التكنو.' },
+      callout: { text: 'وافقت إدارة السكن على حسابك. يمكنك الآن تسجيل الدخول إلى هيلين هاوس.' },
       cta: { label: 'الدخول إلى البوابة', href },
     },
     en: {
@@ -25,7 +25,7 @@ export function buildAccountApprovedEmail({ name, portal, uniqueDormId }: NamedR
         { label: 'Name', value: name, direction: 'auto' },
         ...(uniqueDormId ? [{ label: 'Dorm ID', value: uniqueDormId, direction: 'ltr' as const }] : []),
       ],
-      callout: { text: 'Dorm administration approved your account. You can now sign in to JUST Dorm Portal.' },
+      callout: { text: 'Dorm administration approved your account. You can now sign in to Helen House.' },
       cta: { label: 'Sign In to the Portal', href },
     },
   })

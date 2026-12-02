@@ -47,7 +47,7 @@
 .audit-timeline li p {grid-column:1/-1}
 .notification-control {position:relative}
 .notification-trigger {position:relative}
-.notification-count {position:absolute;inset-inline-end:-4px;top:-5px;min-width:17px;padding:1px 4px;background:#6d28d9;color:#fff;border:1px solid #c4a7ff;border-radius:12px;font-size:.65rem;line-height:1.2;font-weight:700}
+.notification-count {position:absolute;inset-inline-end:-4px;top:-5px;min-width:17px;padding:1px 4px;background:var(--bronze-hover);color:#fff;border:1px solid var(--champagne);border-radius:12px;font-size:.65rem;line-height:1.2;font-weight:700}
 .notification-pop {position:absolute;inset-inline-end:-36px;top:calc(100% + 12px);width:min(360px,calc(100vw - 24px));border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow);border-radius:14px;overflow:hidden}
 .notification-pop .panel-heading {flex-wrap:wrap;padding:13px}
 .notification-list {list-style:none;max-height:min(55dvh,470px);overflow:auto}

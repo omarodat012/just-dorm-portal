@@ -1,4 +1,4 @@
-# Supabase Auth email templates
+# Helen House Auth email templates
 
 Enable [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) using your Resend credentials and a verified sender address. In the Supabase Dashboard, open **Authentication → Emails**, select the matching template, paste the bilingual subject exactly as shown, and paste the full HTML file into **Body**. Save each template.
 

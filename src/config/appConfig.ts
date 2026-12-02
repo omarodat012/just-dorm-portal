@@ -1,5 +1,7 @@
 export const appConfig = {
-  name: { en: 'JUST Dorm Portal', ar: 'بوابة سكن التكنو' },
+  name: { en: 'Helen House', ar: 'هيلين هاوس' },
+  subtitle: { en: 'Student Residence Portal', ar: 'بوابة سكن الطالبات' },
+  logo: `${import.meta.env.BASE_URL}helen-logo.png`,
   university: {
     en: 'Jordan University of Science and Technology',
     ar: 'جامعة العلوم والتكنولوجيا الأردنية',

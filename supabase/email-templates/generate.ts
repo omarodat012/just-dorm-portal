@@ -20,8 +20,8 @@ const authTemplates = [
     },
     cta: { ar: 'تأكيد البريد الإلكتروني', en: 'Confirm Email Address' },
     footer: {
-      ar: 'يمكنك تجاهل هذه الرسالة إذا لم تسجّلي في بوابة سكن التكنو.',
-      en: 'You can ignore this email if you did not sign up for JUST Dorm Portal.',
+      ar: 'يمكنك تجاهل هذه الرسالة إذا لم تسجّلي في هيلين هاوس.',
+      en: 'You can ignore this email if you did not sign up for Helen House.',
     },
   },
   {
@@ -54,7 +54,7 @@ const authTemplates = [
 
 function renderAuthTemplate(template: typeof authTemplates[number]) {
   const emailLabel: BilingualText = { ar: 'البريد الإلكتروني للحساب', en: 'Account email' }
-  const portalLabel: BilingualText = { ar: 'الانتقال إلى بوابة سكن التكنو', en: 'Visit JUST Dorm Portal' }
+  const portalLabel: BilingualText = { ar: 'الانتقال إلى هيلين هاوس', en: 'Visit Helen House' }
   function section(lang: keyof BilingualText) {
     return {
       heading: template.title[lang],
@@ -112,7 +112,7 @@ previews.push(
   },
 )
 
-const readme = `# Supabase Auth email templates
+const readme = `# Helen House Auth email templates
 
 Enable [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) using your Resend credentials and a verified sender address. In the Supabase Dashboard, open **Authentication → Emails**, select the matching template, paste the bilingual subject exactly as shown, and paste the full HTML file into **Body**. Save each template.
 
@@ -134,29 +134,37 @@ const gallery = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>JUST Dorm Portal — Email previews</title>
+  <meta name="theme-color" content="#12100E">
+  <title>Helen House — Email previews</title>
   <style>
-    :root { color-scheme: light; font: 16px/1.5 Arial, Tahoma, sans-serif; color: #26144b; background: #f5f2fb; }
+    :root { color-scheme: light; font: 16px/1.5 Arial, Tahoma, sans-serif; color: #231C16; background: #FAF7F2; }
     body { margin: 0; }
     main { max-width: 920px; margin: 0 auto; padding: 36px 16px 60px; }
-    header { padding: 26px clamp(18px, 5vw, 36px); border-radius: 16px; color: white; background: #1e1b4b linear-gradient(115deg,#1e1b4b,#6d28d9); }
-    h1 { margin: 0; font-size: clamp(24px, 5vw, 36px); line-height: 1.2; }
-    header p { margin: 8px 0 0; color: #f2eaff; }
+    header { padding: 26px clamp(18px, 5vw, 36px); border-radius: 16px; border-bottom: 3px solid #9E7647; color: #F8DFC1; background: #1B1714 linear-gradient(115deg,#1B1714,#392C20); }
+    h1 { margin: 0; font: normal clamp(26px, 5vw, 38px)/1.25 Georgia, 'Times New Roman', serif; }
+    header p { margin: 8px 0 0; color: #E2B887; }
     nav { margin: 20px 0; display: flex; flex-wrap: wrap; gap: 8px; }
-    nav a { padding: 6px 12px; border: 1px solid #dfd3f1; border-radius: 20px; background: #fff; color: #5b21b6; font-size: .875rem; font-weight: bold; text-decoration: none; }
-    nav a:hover { background: #ede9fe; }
-    :focus-visible { outline: 2px solid #7c3aed; outline-offset: 3px; }
-    details { margin: 12px 0; overflow: hidden; border: 1px solid #e1d7f0; border-radius: 12px; background: #fff; }
+    nav a { padding: 6px 12px; border: 1px solid #DCCCB9; border-radius: 20px; background: #fff; color: #79552F; font-size: .875rem; font-weight: bold; text-decoration: none; }
+    nav a:hover { background: #F8DFC1; }
+    :focus-visible { outline: 2px solid #9E7647; outline-offset: 3px; }
+    details { margin: 12px 0; overflow: hidden; border: 1px solid #E4D6C4; border-radius: 12px; background: #fff; }
     summary { padding: 14px 18px; cursor: pointer; font-weight: bold; }
     summary:focus-visible { outline-offset: -4px; }
-    summary span { display: inline-block; margin-inline-start: 6px; font-weight: normal; color: #625475; }
-    iframe { display: block; width: 100%; height: 1100px; border: 0; border-top: 1px solid #e6dff1; background: #f5f2fb; }
+    summary span { display: inline-block; margin-inline-start: 6px; font-weight: normal; color: #6E6155; }
+    iframe { display: block; width: 100%; height: 1100px; border: 0; border-top: 1px solid #E4D6C4; background: #FAF7F2; }
+    @media (prefers-color-scheme: dark) {
+      :root { color-scheme: dark; color: #F7F3EE; background: #12100E; }
+      details, nav a { background: #1B1714; border-color: rgba(226,184,135,.25); }
+      nav a { color: #E2B887; }
+      nav a:hover { background: #241F1B; }
+      summary span { color: #B5A798; }
+    }
   </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>JUST Dorm Portal email previews</h1>
+    <h1>Helen House email previews</h1>
     <p>Seven bilingual emails rendered with sample data.</p>
   </header>
   <nav aria-label="Jump to an email preview">

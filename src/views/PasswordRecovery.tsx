@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { BadgeCheck, KeyRound, Mail } from 'lucide-react'
+import { BadgeCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AuthFrame } from '../components/AuthFrame'
 import { liveMode, supabase } from '../lib/supabase'
@@ -73,7 +73,7 @@ export function PasswordRecovery({ page, canReset, updated, cancel, cancelFailed
 
   if (page === 'forgot-password') {
     return <AuthFrame>
-      <span className="auth-icon">{sent ? <BadgeCheck /> : <Mail />}</span>
+      {sent && <span className="auth-icon"><BadgeCheck /></span>}
       <h1>{t('forgotPasswordTitle')}</h1>
       {sent ? <p role="status">{t(liveMode ? 'resetEmailSent' : 'resetEmailDemo')}</p> : <>
         <p>{t('forgotPasswordHint')}</p>
@@ -88,7 +88,7 @@ export function PasswordRecovery({ page, canReset, updated, cancel, cancelFailed
   }
 
   return <AuthFrame>
-    <span className="auth-icon">{updated ? <BadgeCheck /> : <KeyRound />}</span>
+    {updated && <span className="auth-icon"><BadgeCheck /></span>}
     <h1>{t('setNewPassword')}</h1>
     {updated ? <>
       <p role="status">{t('passwordUpdated')}</p>

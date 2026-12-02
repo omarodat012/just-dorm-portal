@@ -10,11 +10,12 @@ if (serverUrl) {
 
 const config: CapacitorConfig = {
   appId: 'edu.just.dormportal',
-  appName: 'JUST Dorm Portal',
+  appName: 'Helen House',
   webDir: 'dist',
+  backgroundColor: '#12100E',
   ...(serverUrl ? { server: { url: serverUrl, cleartext: false } } : {}),
   plugins: {
-    StatusBar: { overlaysWebView: true },
+    StatusBar: { overlaysWebView: true, backgroundColor: '#12100E', style: 'DARK' },
     SystemBars: { insetsHandling: 'native' },
     PushNotifications: { presentationOptions: ['badge', 'sound', 'alert'] },
   },
