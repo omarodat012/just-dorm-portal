@@ -1,0 +1,18 @@
+.billing-page {display:grid;gap:18px;min-width:0}
+.billing-page .panel,.billing-page .stat-card>div {min-width:0}
+.billing-page .page-title,.billing-page .panel-heading,.billing-line {flex-wrap:wrap;gap:10px}
+.billing-page .analytics-kpis {grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+.billing-filters {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;padding:16px 20px}
+.billing-payment,.billing-renew {padding:16px 20px;display:grid;gap:8px;border-block-start:1px solid var(--line);overflow-wrap:anywhere}
+.billing-payment small,.billing-renew small {color:var(--muted)}
+.billing-line,.billing-quote {display:flex;align-items:center;justify-content:space-between}
+.billing-quote {padding:14px;border-radius:10px;background:var(--accent-bg);color:var(--brand)}
+.billing-renew {justify-items:start}
+.billing-dialog {width:min(540px,calc(100% - 24px))}
+.billing-dialog form {margin-top:12px}
+.billing-test {justify-self:start;white-space:normal}
+.billing-test-label {display:block;font-size:.77rem;color:var(--brand)}
+.billing-status[data-status=active] {background:var(--completed-bg);color:var(--completed)}
+.billing-status[data-status=expired] {background:var(--closed-bg);color:var(--closed)}
+.billing-status:is([data-status=expiring_soon],[data-status=pending_confirmation]) {background:var(--amber-bg);color:var(--amber)}
+.billing-status[data-status=pending_renewal] {background:var(--blue-bg);color:var(--blue)}

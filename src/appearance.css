@@ -98,6 +98,9 @@
 .pill[data-status=closed] {background:var(--closed-bg);color:var(--closed)}
 .pill[data-status=rejected] {background:var(--rejected-bg);color:var(--rejected)}
 .approval-tabs {max-width:660px}
+.guardian-review {display:grid;gap:12px;padding:18px 20px}
+.guardian-review select {min-width:0;max-width:100%}
+.guardian-shortcuts,.approval-tabs {flex-wrap:wrap}
 .approval-record + .approval-record {border-top:1px solid var(--line)}
 .order-photo {max-width:min(100%,425px);max-height:280px;object-fit:contain;margin-top:10px}
 button,input,select,textarea {accent-color:var(--bronze)}

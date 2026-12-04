@@ -1,0 +1,15 @@
+.resident-title,.resident-heading,.request-review .button-row {flex-wrap:wrap}
+.resident-form,.request-review[open] {display:grid;gap:14px}
+.resident-filters,.resident-record {padding:16px 20px}
+.resident-filters {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+.resident-record {display:grid;gap:10px;border-block-start:1px solid var(--line)}
+.resident-record[data-private=true] {border-inline-start:3px solid var(--bronze)}
+.resident-heading {display:flex;align-items:center;gap:8px}
+.resident-heading h3 {margin-inline-end:auto}
+.request-private {gap:5px;color:var(--brand);background:var(--accent-bg)}
+.pill[data-status=in_progress] {color:var(--blue);background:var(--blue-bg)}
+.privacy-info,.resident-response {padding:12px;border-radius:8px;background:var(--subtle)}
+.privacy-info p,.resident-response p {margin-block-start:5px}
+.resident-prose,.resident-response p {white-space:pre-wrap;overflow-wrap:anywhere}
+.request-review summary {color:var(--brand);cursor:pointer;font-weight:600}
+.request-review[open] summary {margin-block-end:8px}

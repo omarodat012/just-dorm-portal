@@ -42,7 +42,7 @@ export function useLivePortal() {
           const retryable = error instanceof ProfileReadError && error.retryable
           // Returning from a system picker refetches the profile. Keep the last
           // verified snapshot for this session while a transient failure resolves.
-          setSnapshot(previous => retryable && previous && previous.profile.id === portalUserId ? { ...previous, failed: true } : undefined)
+          setSnapshot(previous => retryable && previous && previous.profile.role !== 'guardian' && previous.profile.id === portalUserId ? { ...previous, failed: true } : undefined)
           setFailedUser(portalUserId!)
         }
       } finally {
@@ -60,6 +60,7 @@ export function useLivePortal() {
     const channel = client.channel('dorm-maintenance-' + portalUserId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'maintenance_orders' }, onChange)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'order_timeline' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'guardian_student_links', filter: 'guardian_id=eq.' + portalUserId }, onChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + portalUserId }, onChange)
       .subscribe(status => { if (status === 'SUBSCRIBED') onChange() })
     const timer = window.setInterval(onFocus, 15_000)

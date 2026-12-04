@@ -29,7 +29,13 @@ export class ProfileReadError extends Error {
 export async function readProfile(id: string) {
   const result = await client().from('profiles').select('*').eq('id', id).single<DbProfile>()
   if (result.error) throw new ProfileReadError(result.status)
-  return profile(result.data)
+  const actor = profile(result.data)
+  if (actor.role === 'guardian' && actor.status === 'approved') {
+    const linked = await client().rpc('guardian_residents')
+    if (linked.error) throw linked.error
+    actor.linkedResidents = linked.data
+  }
+  return actor
 }
 export async function readData(actor: UserProfile) {
   const reviewer = ['super_admin', 'supervisor', 'front_office'].includes(actor.role)

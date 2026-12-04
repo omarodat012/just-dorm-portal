@@ -2,7 +2,12 @@ import type { ComponentType } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import type { maintenanceCategories } from '../config/maintenanceCategories'
 
-export const userRoles = ['super_admin', 'owner', 'front_office', 'supervisor', 'housekeeping', 'technician', 'student'] as const
+export const userRoles = ['super_admin', 'owner', 'front_office', 'supervisor', 'housekeeping', 'technician', 'student','guardian'] as const
+export const relationships = ['father','mother','brother','sister','other'] as const
+export type Relationship = typeof relationships[number]
+export interface LinkedResident {
+  id: string; name: string; dormId: string; room: string; floor: string; relationship: Relationship
+}
 export type UserRole = typeof userRoles[number]
 export type AccountStatus = 'pending' | 'approved' | 'rejected'
 export type Language = 'ar' | 'en'
@@ -19,6 +24,9 @@ export type MaintenanceCommand =
   | { kind: 'close' }
 
 export interface UserProfile {
+  linkedResidents?: LinkedResident[]
+  requestedIdentifier?: string
+  relationship?: Relationship
   id: string
   name: string
   role: UserRole

@@ -4,7 +4,7 @@ This file is the project contract for the bilingual female student residence por
 
 ## Phase 1 baseline
 
-The Vite application runs directly from the repository root. In demo mode its initial route opens an approved student preview for Sara Ahmad in room 204. Use the header account menu to sign out and reach login and registration. The demo login page displays the demo credentials. The collapsible developer bar switches among all seven roles in demo mode and returns to the dashboard.
+The Vite application runs directly from the repository root. In demo mode its initial route opens an approved student preview for Sara Ahmad in room 204. Use the header account menu to sign out and reach login and registration. The demo login page displays the demo credentials. The collapsible developer bar switches among all eight roles in demo mode and returns to the dashboard.
 
 Phase 1 provides browser-local views for registration, approvals, maintenance intake, profile and room changes, a role directory, and activity summaries. Preview records and attached files live in React memory for the current page lifetime. Reloading starts a fresh preview. Language and theme preferences persist. Passwords are never retained by the frontend. Phase 2 uses Supabase sessions when configured.
 
@@ -40,13 +40,28 @@ Phase 1 provides browser-local views for registration, approvals, maintenance in
 | `supervisor` | Has the same operational rights as front office. Can report an issue at a room or common area and close her own order after the technician records completion. |
 | `housekeeping` | Receives maintenance push and email. Views order status and scheduled visit dates and times. |
 | `technician` | Single dedicated maintenance technician. Receives maintenance notifications and email, directly accepts supervisor orders, sets or revises visits, and marks supervisor orders completed. |
+| `guardian` | After staff verification, sees linked residents’ basic details, maintenance, standard requests and billing. Can submit renewals on their behalf. |
 | `student` | Registers for approval, views her own profile and orders, submits issues with an optional photo, confirms completion, submits a star rating and feedback, and requests room/ID changes. |
 
-A registrant chooses Student or Staff. The student form collects full name, email, phone, university student ID, floor and room. Public staff registration accepts front office, supervisor, housekeeping and technician. Provision the initial system administrator outside public registration. To provision the Owner, create a verified staff account and have the Super Admin assign the Owner role in Users & Permissions.
+A registrant chooses Student, Parent / Guardian, or Staff. The student form collects full name, email, phone, university student ID, floor and room. Public staff registration accepts front office, supervisor, housekeeping and technician. Provision the initial system administrator outside public registration. To provision the Owner, create a verified staff account and have the Super Admin assign the Owner role in Users & Permissions.
 
 `AccountStatus` is `pending | approved | rejected`. The product term **pending_approval** maps to the stored value **pending**. A newly registered user sees **Account Pending Approval / بانتظار موافقة الإدارة**. In Phase 2, verified identity and an approved account are prerequisites for operational access. The authoritative dorm roster supports student verification.
 
 The display ID uses the first whitespace-delimited name token, a hyphen, and the trimmed room number, e.g. `Sara-204`. Keep the identifier in its original script when changing UI language. Use a stable internal UUID for references. During Phase 2 approval, enforce dorm ID uniqueness in the database transaction and return collisions for administrative review. A pending room change preserves the existing assignment. Approval updates the room and display ID together and records the reviewer, time and previous values.
+
+## Guardian verification and access
+
+Apply `supabase/migrations/20261204000100_guardians.sql` after the supervisor, personal request and billing migrations. Public signup creates a pending guardian profile and a pending link containing the claimed relationship and student identifier. Front Office, Supervisor, Owner and Super Admin verify the student before approving the link. The same transaction updates the account status. Owners see the guardian review queue in Approvals.
+
+The guardian dashboard counts activity during the last 30 days. A restricted profile query returns each linked resident's name, dorm ID, floor and room. Approved links authorize read-only maintenance and standard personal request history. Renewal payments retain the actual payer UUID and a snapshot of the verified relationship. The existing test card flow, manual confirmations and staff permissions still apply.
+
+## Contracts & Payments
+
+The Contracts & Payments service at `#contracts` uses `supabase/migrations/20261203000200_contracts_and_payments.sql` after the base schema. An approved resident has one contract and a ledger of payments. Front Office, Supervisor, Owner and Super Admin can manage terms and confirm manual payments. The student quote uses the monthly rate derived from the most recent staff-entered amount and duration. The contract displays the most recent confirmed amount and paid duration. Staff-entered dates define manual terms. Renewals add calendar months to each existing end/due date, starting from today in Amman if the date has passed. The portal derives current expiry from the dates on read; the stored status reflects the latest write. Pending requests retain their quoted amount. Completed mock card payments extend the term and appear in history with a test identifier. Only confirmed Cash and CliQ receipts count toward Total Collected.
+
+## Administrative & Personal Requests
+
+The service uses `#personal_requests`. Apply `supabase/migrations/20261203000100_resident_requests.sql` after the base schema. Each approved student sees her own requests. Supervisors, Front Office, Super Admin and Owner can review all requests and respond to the student, including confidential roommate conflicts. Technician and Housekeeping have no access to its records or audit events. Each status or response change is audited, and the first reviewer becomes the assignee.
 
 ## Maintenance service
 
@@ -93,7 +108,7 @@ The shell resolves direct hash URLs using the same role-filtered registry. Chang
 
 From the repository root, run `npm install`, then `npm run dev` for local development. `npm run build` runs the strict TypeScript check followed by Vite's production compilation through the Tailwind/PostCSS pipeline. `npm run preview` serves the compiled output.
 
-For a manual smoke check, switch languages and reload, preview all seven roles, open a restricted module URL, submit a preview order, and request a room change. Sign out and register a student to verify the generated ID and pending screen. Return through preview login and select an authorized reviewer to inspect pending requests in the same page session. Repeat the layout checks on a narrow screen in both languages.
+For a manual smoke check, switch languages and reload, preview all eight roles, open a restricted module URL, submit a preview order, and request a room change. Sign out and register a student to verify the generated ID and pending screen. Return through preview login and select an authorized reviewer to inspect pending requests in the same page session. Repeat the layout checks on a narrow screen in both languages.
 
 ## Phase 2 Supabase setup
 

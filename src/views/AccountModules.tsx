@@ -1,3 +1,4 @@
+import { GuardianApprovals } from './GuardianApprovals'
 import { newId } from '../lib/newId'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -90,19 +91,24 @@ function ReviewActions({ busy, decide }: { busy: boolean; decide: (decision: Rev
 }
 
 export function Approvals() {
+  const {profile} = usePortal()
+  return profile.role==='owner' ? <GuardianApprovals/> : <GeneralApprovals/>
+}
+function GeneralApprovals() {
   const { t } = useTranslation()
   const { registrations, changes, reviewAccount, reviewRoom } = usePortal()
-  const [tab, setTab] = useState<'students' | 'rooms'>('students')
+  const [tab, setTab] = useState<'students' | 'rooms' | 'guardians'>('students')
   const action = useAction()
   const pendingStudents = registrations.filter(person => person.role === 'student' && person.status === 'pending')
   const pendingRooms = changes.filter(change => change.status === 'pending')
   return <><h1>{t('approvals')}</h1>
     <div className="segmented approval-tabs" role="group" aria-label={t('approvals')}>
       <button aria-pressed={tab === 'students'} onClick={() => { action.setError(''); setTab('students') }}>{t('pendingStudents')}</button>
+      <button aria-pressed={tab === 'guardians'} onClick={()=>setTab('guardians')}>{t('guardian.approvals')}</button>
       <button aria-pressed={tab === 'rooms'} onClick={() => { action.setError(''); setTab('rooms') }}>{t('roomChanges')}</button>
     </div>
     {action.error && <p className="error" role="alert">{t(action.error)}</p>}
-    {tab === 'students' ? <section className="panel">
+    {tab === 'guardians' ? <GuardianApprovals/> : tab === 'students' ? <section className="panel">
       {pendingStudents.map(person => <article key={person.id} className="approval-record">
         <div className="panel-heading"><h2>{person.name}</h2><ReviewActions busy={action.busy} decide={decision => void action.run(() => reviewAccount(person.id, decision))} /></div>
         <Facts entries={personFacts(person)} />
@@ -125,7 +131,7 @@ export function Permissions() {
   const { profile, registrations, reviewAccount } = usePortal()
   const [editing, setEditing] = useState<UserProfile>()
   const action = useAction()
-  const people = registrations.filter(person => person.role !== 'student' && person.status !== 'rejected')
+  const people = registrations.filter(person => person.role !== 'student' && person.role!=='guardian' && person.status !== 'rejected')
   return <><h1>{t('permissions')}</h1>
     {action.error && <p role="alert" className="error">{t(action.error)}</p>}
     <section className="panel"><div className="panel-heading"><h2>{t('staffOwner')}</h2><ShieldCheck size={20} /></div>
@@ -163,7 +169,7 @@ function EditAccess({ person, close }: { person: UserProfile; close: () => void 
   }
   return <Dialog title={t('editAccess')} close={close}><form onSubmit={submit}>
     <p>{person.name}</p><label>{t('role')}<select name="role" defaultValue={person.role}>
-      {userRoles.filter(role => role !== 'student').map(role => <option key={role} value={role}>{t('roles.' + role)}</option>)}
+      {userRoles.filter(role => role !== 'student' && role!=='guardian').map(role => <option key={role} value={role}>{t('roles.' + role)}</option>)}
     </select></label>
     <label>{t('permissionData')}<textarea name="permissions" dir="ltr" rows={4} required defaultValue={JSON.stringify(person.permissions ?? {}, null, 2)} /></label>
     <p className="helper">{t('permissionHint')}</p>

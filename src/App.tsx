@@ -14,6 +14,7 @@ import { Auth } from './views/Auth'
 import { PasswordRecovery } from './views/PasswordRecovery'
 import { AuthFrame } from './components/AuthFrame'
 import { finishRecovery } from './lib/authSession'
+import { GuardianDashboard } from './views/GuardianDashboard'
 import { Dashboard } from './views/Dashboard'
 import { OrderForm } from './views/Modules'
 import { liveMode, supabase } from './lib/supabase'
@@ -23,6 +24,13 @@ import { useLivePortal } from './lib/useLivePortal'
 import { clearNativePushOnSignOut, watchNativePush } from './lib/notifications'
 
 function readRoute() { return window.location.hash.slice(1) || 'dashboard' }
+
+function previewRoom(changes: RoomChangeRequest[], id: string) {
+  const latest = changes.filter(c => c.status === 'approved' && c.studentId === id)
+    .reduce<RoomChangeRequest | undefined>((result, c) =>
+      !result || (c.reviewedAt ?? '') >= (result.reviewedAt ?? '') ? c : result, undefined)
+  return latest ? { room: latest.requestedRoom, floor: latest.requestedFloor, dormId: latest.requestedDormId } : {}
+}
 
 export function App() {
   const { t, i18n } = useTranslation()
@@ -46,22 +54,21 @@ export function App() {
   useEffect(() => {
     if (approvedUserId) return watchNativePush(approvedUserId)
   }, [approvedUserId, pushRetry])
-  const profile = liveMode ? liveProfile : previewProfile(demoRole, lang === 'ar')
+  const previewGuardian = demoRole === 'guardian'
+    ? [...registrations].reverse().find(p => p.role === 'guardian' && p.status === 'approved')
+    : undefined
+  const preview = previewGuardian ?? previewProfile(demoRole, lang === 'ar')
+  const profile = liveMode ? liveProfile : {
+    ...preview, ...previewRoom(changes, preview.id),
+    linkedResidents: preview.linkedResidents?.map(s => ({ ...s, ...previewRoom(changes, s.id) })),
+  }
   const role = profile?.role ?? 'student'
   const showPreview = !liveMode && appConfig.features.devRolePreview
-  const latest = !liveMode && changes.filter(c => c.status === 'approved' && c.studentId === profile?.id)
-    .reduce<RoomChangeRequest | undefined>((result, change) =>
-      !result || (change.reviewedAt ?? '') >= (result.reviewedAt ?? '') ? change : result, undefined)
-  if (latest && profile) {
-    profile.room = latest.requestedRoom
-    profile.floor = latest.requestedFloor
-    profile.dormId = latest.requestedDormId
-  }
   const modules = modulesFor(role)
   const [pageId, orderId] = page.startsWith('maintenance/') ? page.split('/') : [page, undefined]
   const module = modules.find(m => m.id === pageId)
   const title = t(module?.labelKey ?? 'dashboard')
-  const View = module?.view ?? Dashboard
+  const View = module?.view ?? (role==='guardian' ? GuardianDashboard : Dashboard)
   const guestPage = page === 'register' || page === 'pending' ? page : 'login'
   let route = page
   if (liveMode && live.userId === null) route = guestPage
@@ -139,11 +146,26 @@ export function App() {
     setDemo(prev => ({ ...prev, notifications: prev.notifications.map(item =>
       item.userId === profile!.id && (!id || item.id === id) ? { ...item, isRead: true } : item) }))
   }
+  const scopedOrders = liveMode ? data?.orders ?? [] : demo.orders
   return <PortalContext.Provider value={{
     profile, registrations: liveMode ? data?.people ?? [] : registrations,
-    orders: liveMode ? data?.orders ?? [] : demo.orders, changes: liveMode ? data?.rooms ?? [] : changes,
+    orders: role==='guardian' ? scopedOrders.filter(o=>profile.linkedResidents?.some(s=>s.id===o.studentId)) : scopedOrders, changes: liveMode ? data?.rooms ?? [] : changes,
     navigate, orderId, newOrder: () => {
       if (orderUserId) setOrderDraft(draft => draft ?? { userId: orderUserId })
+    },
+    reviewGuardian: async (id, decision, student) => {
+      if (!['super_admin', 'supervisor', 'front_office', 'owner'].includes(role) ||
+          (decision === 'approved' && (student?.role !== 'student' || student.status !== 'approved'))) {
+        throw new Error('Invalid guardian review')
+      }
+      if (liveMode) {
+        const {error} = await supabase!.from('guardian_student_links').update({status:decision,student_id:student?.id??null})
+          .eq('id',id).eq('status','pending').select('id').single()
+        if(error) throw error
+        live.refresh()
+      } else setRegistrations(prev=>prev.map(p=>p.id===id && p.role==='guardian' ? {...p,status:decision,
+        linkedResidents:decision==='approved' && student && p.relationship ? [{id:student.id,name:student.name,
+          dormId:student.dormId!,floor:student.floor!,room:student.room!,relationship:p.relationship}] : []} : p))
     },
     reviewAccount: async (id, decision) => {
       if (liveMode) await mutate('review_registration', { profile_id: id, decision })

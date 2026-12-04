@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { AccountStatus, MaintenanceCommand, MaintenanceOrder, RoomChangeRequest, UserProfile, UserRole } from './types/dorm'
 
 export const previewNames: Record<UserRole, [string, string]> = {
+  guardian: ['Ahmad Khalil', 'أحمد خليل'],
   student: ['Sara Ahmad', 'سارة أحمد'],
   super_admin: ['Omar Ali', 'عمر علي'],
   owner: ['Lina Haddad', 'لينا حداد'],
@@ -16,6 +17,7 @@ export function previewProfile(role: UserRole, arabic: boolean): UserProfile {
     id: 'preview-' + role, role, status: 'approved',
     name: previewNames[role][arabic ? 1 : 0],
     email: role === 'student' ? 'sara@example.com' : role + '@example.com',
+    ...(role === 'guardian' && {linkedResidents:[{id:'preview-student', name:previewNames.student[arabic?1:0], dormId:'Sara-204', room:'204',floor:'2',relationship:'father' as const}]}),
     ...(role === 'student' ? { studentNumber: '202401204', room: '204', floor: '2', dormId: 'Sara-204' } : {}),
   }
 }
@@ -26,6 +28,7 @@ interface PortalState {
   orders: MaintenanceOrder[]
   changes: RoomChangeRequest[]
   reviewAccount: (id: string, decision: ReviewDecision) => Promise<void>
+  reviewGuardian: (linkId: string, decision: ReviewDecision, student?: UserProfile) => Promise<void>
   reviewRoom: (id: string, decision: ReviewDecision) => Promise<void>
   updateStaff: (id: string, role: UserRole, permissions?: Record<string, unknown>) => Promise<void>
   requestRoom: (request: RoomChangeRequest) => Promise<void>
