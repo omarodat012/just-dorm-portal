@@ -14,7 +14,7 @@ export const previewNames: Record<UserRole, [string, string]> = {
 
 export function previewProfile(role: UserRole, arabic: boolean): UserProfile {
   return {
-    id: 'preview-' + role, role, status: 'approved',
+    id: 'preview-' + role, role, status: 'approved', createdAt: '2025-09-14T09:00:00+03:00',
     name: previewNames[role][arabic ? 1 : 0],
     email: role === 'student' ? 'sara@example.com' : role + '@example.com',
     ...(role === 'guardian' && {linkedResidents:[{id:'preview-student', name:previewNames.student[arabic?1:0], dormId:'Sara-204', room:'204',floor:'2',relationship:'father' as const}]}),
@@ -26,6 +26,7 @@ interface PortalState {
   profile: UserProfile
   registrations: UserProfile[]
   orders: MaintenanceOrder[]
+  ordersReady: boolean
   changes: RoomChangeRequest[]
   reviewAccount: (id: string, decision: ReviewDecision) => Promise<void>
   reviewGuardian: (linkId: string, decision: ReviewDecision, student?: UserProfile) => Promise<void>

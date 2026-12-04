@@ -1,80 +1,320 @@
-import { useMemo, useState } from 'react'
-import { Activity, CheckCheck, ClipboardList, Clock, Download, Star, Timer } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ClipboardList, Download, NotebookPen, RefreshCw, Users, WalletCards, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { maintenanceCategories } from '../config/maintenanceCategories'
 import { languageOf } from '../i18n'
-import { encodeReportCsv, maintenanceReport } from '../lib/analytics'
+import {
+  downloadReportCsv,
+  executiveReport,
+  readExecutiveData,
+  reportPeriod,
+  type ReportRange,
+} from '../lib/analytics'
+import { contractStates, todayAmman } from '../lib/contracts'
 import { ammanMinute } from '../lib/maintenance'
-import { usePortal } from '../state'
-import { orderStatuses, userRoles, type MaintenanceAction, type UserRole } from '../types/dorm'
+import { previewProfile, usePortal } from '../state'
+import { orderStatuses, userRoles, type MaintenanceAction } from '../types/dorm'
+import { Bars, VolumeChart } from './AnalyticsCharts'
+import { AnalyticsExports } from './AnalyticsExports'
+import { AnalyticsInsights } from './AnalyticsInsights'
 
-const actions: MaintenanceAction[] = ['submitted', 'accepted', 'scheduled', 'rescheduled', 'completed', 'work_completed', 'closed']
+const actions: MaintenanceAction[] = [
+  'submitted',
+  'accepted',
+  'scheduled',
+  'rescheduled',
+  'completed',
+  'work_completed',
+  'closed',
+]
 const pageSize = 20
+const ranges: ReportRange[] = [7, 30, 90, 'all']
+const contractTones = { active: 'teal', expiring_soon: 'amber', expired: 'rose', pending_renewal: 'blue' }
 
 export function Analytics() {
-  const { t, i18n } = useTranslation()
-  const { orders, navigate } = usePortal()
-  const lang = languageOf(i18n.language)
-  const report = useMemo(() => maintenanceReport(orders), [orders])
-  const integer = new Intl.NumberFormat(lang)
-  const decimal = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 })
-  const knownValue = (value: number | undefined, format: (value: number) => string) =>
-    value === undefined ? '—' : format(value)
-  const kpis = [
-    { title: 'totalOrders', value: integer.format(report.total), icon: ClipboardList, color: 'green' },
-    { title: 'activeOrders', value: integer.format(report.active), icon: Activity, color: 'amber' },
-    { title: 'completed', value: integer.format(report.completed), icon: CheckCheck, color: 'completed' },
-    { title: 'averageRating', value: knownValue(report.averageRating, rating => t('ratingFraction', { rating: decimal.format(rating) })), icon: Star, color: 'amber' },
-    { title: 'averageAccept', value: knownValue(report.averageAccept, minutes => t('durationMinutes', { minutes: integer.format(Math.round(minutes)) })), icon: Timer, color: 'green' },
-    { title: 'averageCompletion', value: knownValue(report.averageCompletion, minutes => {
-      const duration = Math.round(minutes)
-      return t('durationHours', { hours: integer.format(Math.floor(duration / 60)), minutes: integer.format(duration % 60) })
-    }), icon: Clock, color: 'blue' },
-  ]
+  const { profile } = usePortal()
+  if (profile.status !== 'approved' || (profile.role !== 'owner' && profile.role !== 'super_admin'))
+    return null
+  return <ExecutiveAnalytics key={profile.id + profile.role} />
+}
 
-  return <div className="analytics-page">
-    <div className="page-title"><h1>{t('analytics')}</h1></div>
-    <div className="analytics-kpis">{kpis.map(({ title, value, icon: Icon, color }) => <div className="stat-card" key={title}>
-      <span className={'icon-tile ' + color}><Icon size={20} /></span><div><span className="stat-label">{t(title)}</span>
-        <strong className="stat-value">{value}</strong></div>
-    </div>)}</div>
+function ExecutiveAnalytics() {
+  const { t } = useTranslation()
+  const { profile, ordersReady, registrations } = usePortal()
+  const [range, setRange] = useState<ReportRange>(30)
+  const [data, setData] = useState<Awaited<ReturnType<typeof readExecutiveData>>>()
+  const [error, setError] = useState(false)
+  const [version, refresh] = useState(0)
+  useEffect(() => {
+    let current = true
+    setError(false)
+    readExecutiveData(profile, [previewProfile('student', false), ...registrations])
+      .then((result) => {
+        if (current) setData(result)
+      })
+      .catch(() => {
+        if (current) setError(true)
+      })
+    return () => {
+      current = false
+    }
+  }, [profile.id, profile.role, version])
 
-    <div className="analytics-charts">
-      <Breakdown title={t('ordersByStatus')} rows={orderStatuses.map(status => ({
-        label: t('status.' + status), count: report.statusCounts[status], status,
-      }))} maximum={report.total} />
-      <Breakdown title={t('topCategories')} rows={report.categories.map(([id, count]) => ({
-        label: maintenanceCategories[id][lang], count,
-      }))} maximum={report.categories[0]?.[1] ?? 0} />
+  return (
+    <div className="analytics-page">
+      <div className="page-title report-title">
+        <h1>{t('analytics')}</h1>
+        <button
+          className="icon-btn"
+          aria-label={t('residents.refresh')}
+          onClick={() => refresh((n) => n + 1)}
+        >
+          <RefreshCw size={17} />
+        </button>
+      </div>
+      <div className="report-range">
+        <label htmlFor="report-period">{t('reports.period')}</label>
+        <select
+          id="report-period"
+          value={range}
+          onChange={(event) =>
+            setRange(event.target.value === 'all' ? 'all' : (Number(event.target.value) as ReportRange))
+          }
+        >
+          {ranges.map((value) => (
+            <option value={value} key={value}>
+              {t('reports.range.' + value)}
+            </option>
+          ))}
+        </select>
+        <small>{t('reports.scope')}</small>
+      </div>
+      {error && (
+        <p className="panel panel-message" role="alert">
+          {t('connectionError')}
+        </p>
+      )}
+      {data && ordersReady ? (
+        <ReportContent data={data} range={range} />
+      ) : (
+        !error && (
+          <p className="panel panel-message" role="status">
+            {t('loading')}
+          </p>
+        )
+      )}
     </div>
-
-    <section className="panel"><div className="panel-heading"><h2>{t('recentRatings')}</h2><Star size={18} /></div>
-      {report.ratings.length ? <ul className="ratings-feed">{report.ratings.slice(0, 6).map(({ order, date }) => <li key={order.id}>
-        <div className="rating-row"><button className="text-btn" onClick={() => navigate('maintenance/' + order.id)}>
-          {maintenanceCategories[order.category][lang]} · <bdi>{order.dormId ?? order.room ?? '—'}</bdi></button>
-          <span className="rating-stars" aria-label={t('ratingOutOf', { rating: order.rating })}>{'★'.repeat(order.rating!)}{'☆'.repeat(5 - order.rating!)}</span></div>
-        {order.feedback && <p dir="auto">{order.feedback}</p>}
-        <time dateTime={date} dir="ltr">{ammanMinute(date)}</time>
-      </li>)}</ul> : <p className="panel-message">{t('noRatings')}</p>}
-    </section>
-
-    <AuditTable rows={report.audit} />
-  </div>
+  )
 }
 
-type BreakdownRow = { label: string; count: number; status?: string }
-function Breakdown({ title, rows, maximum }: { title: string; rows: BreakdownRow[]; maximum: number }) {
+function ReportContent({
+  data,
+  range,
+}: {
+  data: Awaited<ReturnType<typeof readExecutiveData>>
+  range: ReportRange
+}) {
   const { t, i18n } = useTranslation()
-  const number = new Intl.NumberFormat(i18n.language)
-  return <section className="panel"><div className="panel-heading"><h2>{title}</h2></div>
-    {rows.length ? <ul className="analytics-bars">{rows.map(row => <li key={row.label}>
-      <div><span>{row.label}</span><strong>{number.format(row.count)}</strong></div>
-      <div className="chart-track" aria-hidden="true"><span data-status={row.status} style={{ inlineSize: (maximum ? row.count / maximum * 100 : 0) + '%' }} /></div>
-    </li>)}</ul> : <p className="panel-message">{t('noOrders')}</p>}
-  </section>
+  const { orders } = usePortal()
+  const lang = languageOf(i18n.language)
+  const today = todayAmman()
+  const period = useMemo(() => reportPeriod(range, today), [range, today])
+  const report = useMemo(
+    () => executiveReport(orders, data.requests, data.billing, period),
+    [orders, data, period],
+  )
+  const integer = new Intl.NumberFormat(lang).format
+  const decimal = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format
+  const money = new Intl.NumberFormat(lang, {
+    style: 'currency',
+    currency: 'JOD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format
+  const duration = (minutes?: number) => {
+    if (minutes == null) return '—'
+    const value = Math.round(minutes)
+    return t('durationHours', { hours: integer(Math.floor(value / 60)), minutes: integer(value % 60) })
+  }
+  const { maintenance } = report
+  const health = (status: string) => report.contractHealth.filter((item) => item.expiry === status).length
+  const rating =
+    maintenance.averageRating == null
+      ? '—'
+      : t('ratingFraction', { rating: decimal(maintenance.averageRating) })
+  const completion = report.requests.length
+    ? new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 1 }).format(
+        report.closedRequests / report.requests.length,
+      )
+    : '—'
+  const kpis = [
+    {
+      icon: WalletCards,
+      title: t('reports.revenue'),
+      value: money(report.paidTotal),
+      tone: 'bronze',
+      facts: [
+        [t('reports.pending'), integer(report.pending.length)],
+        [t('reports.testTransactions'), integer(report.simulated.length)],
+      ],
+    },
+    {
+      icon: ClipboardList,
+      title: t('reports.contractHealth'),
+      value: integer(report.contractHealth.length),
+      tone: 'teal',
+      facts: [
+        [t('billing.active'), integer(health('active'))],
+        [t('billing.expiring_soon'), integer(health('expiring_soon'))],
+        [t('billing.expired'), integer(health('expired'))],
+      ],
+    },
+    {
+      icon: Wrench,
+      title: t('reports.maintenance'),
+      value: integer(maintenance.total),
+      tone: 'bronze',
+      facts: [
+        [t('activeOrders'), integer(maintenance.active)],
+        [t('reports.completedClosed'), integer(maintenance.completed)],
+        [t('reports.resolution'), duration(maintenance.averageCompletion)],
+        [t('averageRating'), rating],
+        [
+          t('averageAccept'),
+          maintenance.averageAccept == null
+            ? '—'
+            : t('durationMinutes', { minutes: integer(Math.round(maintenance.averageAccept)) }),
+        ],
+      ],
+    },
+    {
+      icon: NotebookPen,
+      title: t('reports.requests'),
+      value: integer(report.requests.length),
+      tone: 'blue',
+      facts: [
+        [t('reports.open'), integer(report.openRequestCount)],
+        [t('completed'), integer(report.closedRequests)],
+        [t('reports.confidential'), integer(report.confidential)],
+      ],
+    },
+    {
+      icon: Users,
+      title: t('reports.adoption'),
+      value: integer(data.billing.residents.length),
+      tone: 'teal',
+      facts: [
+        [t('reports.approvedStudents'), integer(data.billing.residents.length)],
+        [t('reports.linkedGuardians'), integer(data.guardians)],
+      ],
+    },
+  ]
+  const statusRows = contractStates.map((status) => ({
+    label: t('billing.' + status),
+    tone: contractTones[status],
+    count: report.contractHealth.filter((item) => item.status === status).length,
+  }))
+  return (
+    <>
+      <section className="executive-strip" aria-label={t('reports.metrics')}>
+        {kpis.map(({ icon: Icon, title, value, tone, facts }) => (
+          <article key={title} className="panel executive-kpi">
+            <h2>
+              <Icon size={18} data-tone={tone} />
+              {title}
+            </h2>
+            <strong>
+              <bdi>{value}</bdi>
+            </strong>
+            <dl>
+              {facts.map(([label, text]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>
+                    <bdi>{text}</bdi>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        ))}
+      </section>
+      <VolumeChart
+        key={range}
+        groups={report.trend}
+        monthly={range === 'all'}
+        series={[t('maintenance'), t('personalRequests.nav'), t('reports.renewals')]}
+      />
+      <div className="analytics-charts">
+        <Bars
+          title={t('reports.paymentMethods')}
+          rows={[
+            { label: t('billing.cash'), count: report.paidByMethod.cash, tone: 'bronze' },
+            { label: t('billing.cliq'), count: report.paidByMethod.cliq, tone: 'teal' },
+          ]}
+          format={money}
+          stacked
+        />
+        <Bars
+          title={t('reports.payerSplit')}
+          rows={(['student', 'guardian', 'other'] as const)
+            .map((payer, index) => ({
+              label: t('reports.payers.' + payer),
+              tone: ['bronze', 'blue', 'amber'][index],
+              count: report.payerSplit.find(([key]) => key === payer)?.[1] ?? 0,
+            }))
+            .filter((row, index) => index < 2 || row.count > 0)}
+          format={integer}
+          stacked
+        />
+      </div>
+      <div className="analytics-charts">
+        <Bars
+          title={t('ordersByStatus')}
+          rows={orderStatuses.map((status, index) => ({
+            label: t('status.' + status),
+            count: maintenance.statusCounts[status],
+            tone: ['amber', 'teal', 'blue', 'green', 'muted'][index],
+          }))}
+          format={integer}
+        />
+        <Bars
+          title={t('topCategories')}
+          rows={maintenance.categories.map(([id, count]) => ({
+            label: maintenanceCategories[id][lang],
+            count,
+            tone: 'bronze',
+          }))}
+          format={integer}
+        />
+        <Bars
+          title={t('reports.floorHotspots')}
+          rows={report.floors.map(([floor, count]) => ({
+            label: floor ? t('reports.floorLabel', { floor }) : t('reports.unknownFloor'),
+            count,
+            tone: 'teal',
+          }))}
+          format={integer}
+        />
+        <Bars
+          title={t('reports.requestCategories', { rate: completion })}
+          rows={report.requestCategories.map(([category, count]) => ({
+            label: t('personalRequests.categories.' + category),
+            count,
+            tone: category === 'roommate_conflict' ? 'rose' : 'blue',
+          }))}
+          format={integer}
+        />
+        <Bars title={t('reports.contractDistribution')} rows={statusRows} format={integer} stacked />
+      </div>
+      <AnalyticsInsights report={report} />
+      <AnalyticsExports report={report} start={period.start} today={today} />
+      <AuditTable rows={report.audit} />
+    </>
+  )
 }
 
-function AuditTable({ rows }: { rows: ReturnType<typeof maintenanceReport>['audit'] }) {
+function AuditTable({ rows }: { rows: ReturnType<typeof executiveReport>['audit'] }) {
   const { t, i18n } = useTranslation()
   const { navigate } = usePortal()
   const lang = languageOf(i18n.language)
@@ -84,61 +324,181 @@ function AuditTable({ rows }: { rows: ReturnType<typeof maintenanceReport>['audi
   const [role, setRole] = useState('')
   const [page, setPage] = useState(0)
   const search = query.trim().toLocaleLowerCase(lang)
-  const filtered = rows.filter(({ event, order }) =>
-    (!action || event.action === action) && (!role || event.actorRole === role) &&
-    (!search || [event.actorName, event.note, order.id, order.room, order.dormId, ammanMinute(event.occurredAt),
-      t('maintenanceEvent.' + event.action), event.actorRole && t('roles.' + event.actorRole)]
-      .some(value => value?.toLocaleLowerCase(lang).includes(search))))
+  const filtered = rows.filter(
+    ({ event, order }) =>
+      (!action || event.action === action) &&
+      (!role || event.actorRole === role) &&
+      (!search ||
+        [
+          event.actorName,
+          event.note,
+          order.id,
+          order.room,
+          order.dormId,
+          ammanMinute(event.occurredAt),
+          t('maintenanceEvent.' + event.action),
+          event.actorRole && t('roles.' + event.actorRole),
+        ].some((value) => value?.toLocaleLowerCase(lang).includes(search))),
+  )
   const lastPage = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
   const current = Math.min(page, lastPage)
   const visible = filtered.slice(current * pageSize, (current + 1) * pageSize)
-  const fields = ['auditTimestamp', 'orderId', 'maintenanceLocation', 'dormId', 'auditAction', 'auditActor', 'role', 'auditNote']
+  const fields = [
+    'auditTimestamp',
+    'orderId',
+    'maintenanceLocation',
+    'dormId',
+    'auditAction',
+    'auditActor',
+    'role',
+    'auditNote',
+  ]
   function exportCsv() {
-    const header = [...fields, 'category', 'filterStatus', 'serviceRating', 'auditFeedback'].map(key => t(key))
+    const header = [...fields, 'category', 'filterStatus', 'serviceRating', 'auditFeedback'].map((key) =>
+      t(key),
+    )
     const records = filtered.map(({ event, order }) => [
-      ammanMinute(event.occurredAt), order.id, order.room ?? '', order.dormId ?? '',
-      t('maintenanceEvent.' + event.action), event.actorName, event.actorRole ? t('roles.' + event.actorRole) : '',
-      event.note ?? '', maintenanceCategories[order.category][lang], t('status.' + order.status), order.rating ?? '', order.feedback ?? '',
+      ammanMinute(event.occurredAt),
+      order.id,
+      order.room ?? '',
+      order.dormId ?? '',
+      t('maintenanceEvent.' + event.action),
+      event.actorName,
+      event.actorRole ? t('roles.' + event.actorRole) : '',
+      event.note ?? '',
+      maintenanceCategories[order.category][lang],
+      t('status.' + order.status),
+      order.rating ?? '',
+      order.feedback ?? '',
     ])
-    const url = URL.createObjectURL(new Blob([encodeReportCsv([header, ...records])], { type: 'text/csv;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'helen-house-maintenance-' + ammanMinute(new Date()).slice(0, 10) + '.csv'
-    document.body.append(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    downloadReportCsv('helen-house-maintenance-audit-' + todayAmman(), [header, ...records])
   }
 
-  return <section className="panel audit-panel">
-    <div className="panel-heading"><div><h2>{t('auditLog')}</h2><small className="helper">{t('ammanTime')}</small></div>
-      <button className="primary" disabled={!filtered.length} onClick={exportCsv}><Download size={16} />{t('exportCsv')}</button></div>
-    <div className="analytics-filters">
-      <label>{t('auditSearch')}<input type="search" value={query} onChange={e => { setQuery(e.target.value); setPage(0) }} /></label>
-      <label>{t('auditAction')}<select value={action} onChange={e => { setAction(e.target.value); setPage(0) }}>
-        <option value="">{t('allOrders')}</option>
-        {actions.map(value => <option key={value} value={value}>{t('maintenanceEvent.' + value)}</option>)}
-      </select></label>
-      <label>{t('role')}<select value={role} onChange={e => { setRole(e.target.value as UserRole); setPage(0) }}>
-        <option value="">{t('allOrders')}</option>
-        {userRoles.map(value => <option key={value} value={value}>{t('roles.' + value)}</option>)}
-      </select></label>
-    </div>
-    {visible.length ? <><div className="audit-scroll" tabIndex={0} role="region" aria-label={t('auditLog')}>
-      <table className="audit-table"><thead><tr>{fields.map(key => <th key={key} scope="col">{t(key)}</th>)}</tr></thead>
-        <tbody>{visible.map(({ order, event }) => <tr key={event.id}>
-          <td><time dir="ltr" dateTime={event.occurredAt}>{ammanMinute(event.occurredAt)}</time></td>
-          <td><button className="text-btn audit-id" dir="ltr" onClick={() => navigate('maintenance/' + order.id)}>{order.id}</button></td>
-          <td><bdi>{order.room ?? '—'}</bdi></td><td><bdi>{order.dormId ?? '—'}</bdi></td>
-          <td>{t('maintenanceEvent.' + event.action)}</td><td><bdi>{event.actorName}</bdi></td>
-          <td>{event.actorRole ? t('roles.' + event.actorRole) : '—'}</td><td dir="auto">{event.note ?? '—'}</td>
-        </tr>)}</tbody>
-      </table>
-    </div><div className="audit-pagination">
-      <button className="text-btn" disabled={current === 0} onClick={() => setPage(current - 1)}>{t('previousPage')}</button>
-      <span>{t('auditPage', { page: number.format(current + 1), pages: number.format(lastPage + 1), total: number.format(filtered.length) })}</span>
-      <button className="text-btn" disabled={current === lastPage} onClick={() => setPage(current + 1)}>{t('nextPage')}</button>
-    </div></> : <p className="panel-message">{t(rows.length ? 'noMatchingAudit' : 'noEvents')}</p>}
-  </section>
+  return (
+    <section className="panel audit-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>{t('auditLog')}</h2>
+          <small className="helper">{t('ammanTime')}</small>
+        </div>
+        <button className="primary" disabled={!filtered.length} onClick={exportCsv}>
+          <Download size={16} />
+          {t('exportCsv')}
+        </button>
+      </div>
+      <div className="analytics-filters">
+        <label>
+          {t('auditSearch')}
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setPage(0)
+            }}
+          />
+        </label>
+        <label>
+          {t('auditAction')}
+          <select
+            value={action}
+            onChange={(e) => {
+              setAction(e.target.value)
+              setPage(0)
+            }}
+          >
+            <option value="">{t('allOrders')}</option>
+            {actions.map((value) => (
+              <option key={value} value={value}>
+                {t('maintenanceEvent.' + value)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t('role')}
+          <select
+            value={role}
+            onChange={(e) => {
+              setRole(e.target.value)
+              setPage(0)
+            }}
+          >
+            <option value="">{t('allOrders')}</option>
+            {userRoles.map((value) => (
+              <option key={value} value={value}>
+                {t('roles.' + value)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {visible.length ? (
+        <>
+          <div className="audit-scroll" tabIndex={0} role="region" aria-label={t('auditLog')}>
+            <table className="audit-table">
+              <thead>
+                <tr>
+                  {fields.map((key) => (
+                    <th key={key} scope="col">
+                      {t(key)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map(({ order, event }) => (
+                  <tr key={event.id}>
+                    <td>
+                      <time dir="ltr" dateTime={event.occurredAt}>
+                        {ammanMinute(event.occurredAt)}
+                      </time>
+                    </td>
+                    <td>
+                      <button
+                        className="text-btn audit-id"
+                        dir="ltr"
+                        onClick={() => navigate('maintenance/' + order.id)}
+                      >
+                        {order.id}
+                      </button>
+                    </td>
+                    <td>
+                      <bdi>{order.room ?? '—'}</bdi>
+                    </td>
+                    <td>
+                      <bdi>{order.dormId ?? '—'}</bdi>
+                    </td>
+                    <td>{t('maintenanceEvent.' + event.action)}</td>
+                    <td>
+                      <bdi>{event.actorName}</bdi>
+                    </td>
+                    <td>{event.actorRole ? t('roles.' + event.actorRole) : '—'}</td>
+                    <td dir="auto">{event.note ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="audit-pagination">
+            <button className="text-btn" disabled={current === 0} onClick={() => setPage(current - 1)}>
+              {t('previousPage')}
+            </button>
+            <span>
+              {t('auditPage', {
+                page: number.format(current + 1),
+                pages: number.format(lastPage + 1),
+                total: number.format(filtered.length),
+              })}
+            </span>
+            <button className="text-btn" disabled={current === lastPage} onClick={() => setPage(current + 1)}>
+              {t('nextPage')}
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="panel-message">{t(rows.length ? 'noMatchingAudit' : 'noEvents')}</p>
+      )}
+    </section>
+  )
 }
-

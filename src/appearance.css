@@ -112,7 +112,7 @@ button,input,select,textarea {accent-color:var(--bronze)}
 .primary:hover {background:var(--bronze-hover)}
 .dark .primary {color:var(--obsidian);background:var(--gold-gradient)}
 .dark .primary:hover {background:#efcfa8}
-.neutral,.demo-note,input[readonly],.service-card.planned {background:var(--subtle);color:var(--ink)}
+.neutral,.demo-note,input[readonly] {background:var(--subtle);color:var(--ink)}
 .university>span {border-color:var(--line)}
 .language,input,textarea,select {background-color:var(--surface);color:var(--ink);border-color:var(--line)}
 input::placeholder,textarea::placeholder {color:var(--muted);opacity:1}

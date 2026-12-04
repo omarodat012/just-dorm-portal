@@ -8,7 +8,7 @@ export const appConfig = {
   },
   defaultLanguage: 'en',
   timeZone: 'Asia/Amman',
-  features: { devRolePreview: true, plannedServices: true },
+  features: { devRolePreview: true },
 } as const
 
 export function dormIdFor(name: string, room: string) {

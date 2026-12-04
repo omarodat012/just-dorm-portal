@@ -149,6 +149,7 @@ export function App() {
   const scopedOrders = liveMode ? data?.orders ?? [] : demo.orders
   return <PortalContext.Provider value={{
     profile, registrations: liveMode ? data?.people ?? [] : registrations,
+    ordersReady: !liveMode || Boolean(data),
     orders: role==='guardian' ? scopedOrders.filter(o=>profile.linkedResidents?.some(s=>s.id===o.studentId)) : scopedOrders, changes: liveMode ? data?.rooms ?? [] : changes,
     navigate, orderId, newOrder: () => {
       if (orderUserId) setOrderDraft(draft => draft ?? { userId: orderUserId })

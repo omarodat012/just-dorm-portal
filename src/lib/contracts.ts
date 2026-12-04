@@ -2,6 +2,7 @@ import { ammanMinute } from './maintenance'
 import { liveMode, supabase } from './supabase'
 import type { Relationship, UserProfile, UserRole } from '../types/dorm'
 import { newId } from './newId'
+import { readPages } from './readPages'
 
 export const billingStaff: readonly UserRole[] = ['super_admin', 'front_office', 'supervisor', 'owner']
 export const terms = [1, 3, 4, 6, 12] as const
@@ -30,6 +31,7 @@ export interface Contract {
   last_payment_date: string | null
   notes: string | null
   updated_at: string
+  created_at?: string
 }
 export interface Payment {
   guardian_relationship?: Relationship | null
@@ -100,50 +102,42 @@ function previewResident(p: Pick<UserProfile, 'id' | 'name' | 'room' | 'floor' |
     unique_dorm_id: p.dormId!,
   }
 }
-async function pages<T>(
-  fetchPage: (offset: number, end: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
-) {
-  const result: T[] = []
-  for (let offset = 0; ; offset += 250) {
-    const { data, error } = await fetchPage(offset, offset + 249)
-    if (error || !data) throw error ?? new Error('Unavailable')
-    result.push(...data)
-    if (data.length < 250) return result
-  }
-}
-export async function readBilling(actor: UserProfile, demoResidents: UserProfile[]): Promise<BillingData> {
+export async function readBilling(
+  actor: UserProfile,
+  demoResidents: UserProfile[],
+  studentId?: string,
+  includeRoster = !studentId,
+): Promise<BillingData> {
   const staff = billingStaff.includes(actor.role)
   if (actor.status !== 'approved' || (!staff && actor.role !== 'student' && actor.role !== 'guardian')) throw new Error('Forbidden')
   const linked = actor.role === 'guardian' ? actor.linkedResidents ?? [] : []
-  const canRead = (id: string) => staff || (actor.role === 'student' && id === actor.id) || linked.some(s => s.id === id)
+  const canRead = (id: string) => (!studentId || id === studentId) &&
+    (staff || (actor.role === 'student' && id === actor.id) || linked.some(s => s.id === id))
   const ownResidents = actor.role === 'student' ? [previewResident(actor)] : linked.map(previewResident)
   if (!liveMode)
     return {
-      residents: staff ? demoResidents.filter(p => p.role === 'student' && p.status === 'approved').map(previewResident) : ownResidents,
+      residents: staff && includeRoster ? demoResidents.filter(p => p.role === 'student' && p.status === 'approved').map(previewResident) : ownResidents,
       contracts: previewContracts.filter((c) => canRead(c.student_id)),
       payments: previewPayments.filter((p) => canRead(p.student_id)),
     }
   const client = supabase!
   const [contracts, payments, residents] = await Promise.all([
-    pages<Contract>((a, b) =>
-      client
+    readPages<Contract>((a, b) => {
+      let query = client
         .from('student_contracts')
         .select('*,student:profiles!student_contracts_student_id_fkey(full_name)')
-        .order('id')
-        .range(a, b)
-        .returns<Contract[]>(),
-    ),
-    pages<Payment>((a, b) =>
-      client
+      if (studentId) query = query.eq('student_id', studentId)
+      return query.order('id').range(a, b).returns<Contract[]>()
+    }),
+    readPages<Payment>((a, b) => {
+      let query = client
         .from('contract_payments')
         .select('*')
-        .order('created_at', { ascending: false })
-        .order('id')
-        .range(a, b)
-        .returns<Payment[]>(),
-    ),
-    staff
-      ? pages<Resident>((a, b) =>
+      if (studentId) query = query.eq('student_id', studentId)
+      return query.order('created_at', { ascending: false }).order('id').range(a, b).returns<Payment[]>()
+    }),
+    staff && includeRoster
+      ? readPages<Resident>((a, b) =>
           client
             .from('profiles')
             .select('id,full_name,room_number,floor_number,unique_dorm_id')
@@ -196,6 +190,7 @@ export async function recordTerm(actor: UserProfile, term: ManualTerm) {
     last_payment_date: now,
     notes: term.notes,
     updated_at: now,
+    created_at: term.previous?.created_at ?? now,
   }
   if (index < 0) previewContracts.push(c)
   else previewContracts[index] = c
@@ -203,6 +198,7 @@ export async function recordTerm(actor: UserProfile, term: ManualTerm) {
     id: term.id,
     contract_id: c.id,
     student_id: c.student_id,
+    paid_by_user_id: c.student_id,
     duration_months: term.months,
     amount_jod: term.amount,
     payment_method: term.method,

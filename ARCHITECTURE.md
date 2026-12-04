@@ -92,9 +92,11 @@ Use a transaction for each state transition and its audit event. Compare the exp
 | `users_permissions` | Active administrative module | Super admin. Phase 2 supports staff and owner review and role assignment |
 | `analytics` | Active reporting module | Owner and super admin |
 | `profile` | Active account module | All roles. Students also see room and ID information |
-| `laundry`, `facilities` | Planned examples | Future service cards |
+| `personal_requests` | Administrative and personal requests | Student, guardian, supervisor, front office, owner and super admin |
+| `contracts` | Contracts and payments | Student, guardian, supervisor, front office, owner and super admin |
+| `residents` | Residents directory and resident histories | Supervisor, front office, owner and super admin |
 
-Add a module by implementing its view, defining matching locale keys, and appending a `DormServiceModule` entry with a unique ID, icon, label, role list, group, state and view. `modulesFor` filters the registry by availability and role. Active permitted entries supply sidebar/drawer navigation and service route resolution. Set `serviceCard: true` to appear in the dashboard service grid. Planned cards become navigable when their module is activated. Provide a view when activating a planned service. The dashboard and authentication routes are shell entry points.
+Add a module by implementing its view, defining matching locale keys, and appending a `DormServiceModule` entry with a unique ID, icon, label, role list, group, state and view. `modulesFor` filters the registry by availability and role. Active permitted entries supply sidebar/drawer navigation and service route resolution. Set `serviceCard: true` to include the module in dashboard shortcuts. The staff dashboard also links to the Residents Directory. The dashboard and authentication routes are shell entry points.
 
 The shell resolves direct hash URLs using the same role-filtered registry. Changing roles returns the user to the dashboard. UI filtering supports navigation. Phase 2 must also authorize every query, storage read and mutation on the server, including restrictions on editing one's role, status, room or ID.
 

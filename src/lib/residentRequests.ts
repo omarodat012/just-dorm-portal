@@ -1,5 +1,6 @@
 import type { UserProfile, UserRole } from '../types/dorm'
 import { supabase, liveMode } from './supabase'
+import { readPages } from './readPages'
 
 export const requestCategories = ['room_cleaning', 'linens_towels', 'cleaning_supplies', 'hygiene_supplies', 'roommate_conflict', 'other_admin'] as const
 export const requestStatuses = ['pending', 'in_progress', 'completed', 'rejected'] as const
@@ -27,20 +28,21 @@ export interface ResidentRequest {
 // Preview data lasts for this page session and follows the same role and ownership rules.
 const demo: ResidentRequest[] = []
 
-export async function readRequests(actor: UserProfile): Promise<ResidentRequest[]> {
+export async function readRequests(actor: UserProfile, studentId?: string): Promise<ResidentRequest[]> {
   if (actor.status !== 'approved' || !(actor.role === 'student' || actor.role==='guardian' || requestReviewers.includes(actor.role))) return []
-  if (!liveMode) return demo.filter(r => actor.role === 'guardian' ? r.privacy_level==='standard' && actor.linkedResidents?.some(s=>s.id===r.student_id) : actor.role !== 'student' || r.student_id === actor.id)
-  const rows: ResidentRequest[] = []
-  const limit = 250
-  for (let offset = 0; ; offset += limit) {
+  if (!liveMode) return demo.filter(r => {
+    if (studentId && r.student_id !== studentId) return false
+    if (actor.role === 'guardian') {
+      return r.privacy_level === 'standard' && actor.linkedResidents?.some(s => s.id === r.student_id)
+    }
+    return actor.role !== 'student' || r.student_id === actor.id
+  })
+  return readPages<ResidentRequest>((start, end) => {
     let query = supabase!.from('resident_requests').select('*')
-    if (actor.role === 'student') query = query.eq('student_id', actor.id)
-    const { data, error } = await query.order('created_at', { ascending: false }).order('id')
-      .range(offset, offset + limit - 1).returns<ResidentRequest[]>()
-    if (error) throw error
-    rows.push(...data)
-    if (data.length < limit) return rows
-  }
+    const target = actor.role === 'student' ? actor.id : studentId
+    if (target) query = query.eq('student_id', target)
+    return query.order('created_at', { ascending: false }).order('id').range(start, end).returns<ResidentRequest[]>()
+  })
 }
 
 export async function createRequest(actor: UserProfile, id: string, category: RequestCategory, description: string) {

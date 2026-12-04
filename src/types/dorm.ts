@@ -32,6 +32,7 @@ export interface UserProfile {
   role: UserRole
   status: AccountStatus
   email: string
+  createdAt?: string
   phone?: string
   studentNumber?: string
   floor?: string

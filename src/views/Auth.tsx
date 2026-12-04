@@ -48,7 +48,7 @@ export function Auth({ page, go, login, pending, pendingName, signedIn, signOut,
         return
       }
       const profile: UserProfile = {
-        id: newId(), name: name.trim(), status: 'pending',
+        id: newId(), name: name.trim(), status: 'pending', createdAt: new Date().toISOString(),
         role, email: get('email'), phone: get('phone'),
         ...(role==='guardian' && {relationship, requestedIdentifier:get('identifier')}),
         ...(student && { studentNumber: get('studentNumber'), floor: get('floor'),
